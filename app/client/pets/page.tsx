@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
+import { Icon3D } from '@/components/ui/Icon3D';
 import {
   Dog,
   Cat,
@@ -18,9 +19,7 @@ import {
   Zap,
   Calendar,
   Stethoscope,
-  Heart,
-  Search,
-  SlidersHorizontal
+  Heart
 } from 'lucide-react';
 
 export default function ClientPetsPage() {
@@ -70,7 +69,7 @@ export default function ClientPetsPage() {
   return (
     <div className="flex flex-col gap-5 text-slate-900 font-sans">
 
-      {/* 1. Rappi Live Delivery / Vet Tracking Floating Banner */}
+      {/* 1. Rappi Live Delivery / Vet Tracking Banner */}
       <Link href="/client/tracking/1">
         <motion.div
           whileHover={{ scale: 1.02 }}
@@ -96,7 +95,7 @@ export default function ClientPetsPage() {
         </motion.div>
       </Link>
 
-      {/* 2. Pet Profile Stories Bar (Instagram/Rappi Style Stories) */}
+      {/* 2. Pet Stories Bar */}
       <div className="flex flex-col gap-2">
         <div className="flex items-center justify-between">
           <span className="text-xs font-black uppercase tracking-wider text-slate-400">Mis Mascotas</span>
@@ -112,8 +111,8 @@ export default function ClientPetsPage() {
                 onClick={() => setActivePetId(p.id)}
                 className={`flex items-center gap-2.5 px-3 py-1.5 rounded-full border transition-all shrink-0 ${
                   isSelected
-                    ? 'bg-slate-900 text-white border-slate-900 shadow-md scale-105'
-                    : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                    ? 'bg-slate-900 text-white border-slate-900 shadow-md scale-105 font-black'
+                    : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50 font-bold'
                 }`}
               >
                 <img
@@ -121,7 +120,7 @@ export default function ClientPetsPage() {
                   alt={p.name}
                   className="w-7 h-7 rounded-full object-cover border border-white"
                 />
-                <span className="text-xs font-extrabold">{p.name}</span>
+                <span className="text-xs">{p.name}</span>
                 <span className="text-[10px] opacity-75">{p.species === 'dog' ? '🐶' : '🐱'}</span>
               </button>
             );
@@ -129,40 +128,31 @@ export default function ClientPetsPage() {
         </div>
       </div>
 
-      {/* 3. Quick Service Categories 4-Grid (Rappi Category Buttons) */}
+      {/* 3. Sleek 3D Category Figures Grid (Domicilio, Consulta, Baño & Corte, Farmacia) */}
       <div className="grid grid-cols-4 gap-2">
         <Link href="/client/request-service" className="flex flex-col items-center gap-1.5 group">
-          <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-rappi-50 to-rappi-100 border border-rappi-200 text-rappi-500 flex items-center justify-center text-xl shadow-xs group-hover:scale-105 transition-transform">
-            🚗
-          </div>
-          <span className="text-[10px] font-extrabold text-slate-700 text-center leading-tight">Domicilio</span>
+          <Icon3D type="domicilio" size="md" />
+          <span className="text-[10px] font-extrabold text-slate-800 text-center leading-tight">Domicilio</span>
         </Link>
 
         <Link href="/client/request-service" className="flex flex-col items-center gap-1.5 group">
-          <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-emerald-50 to-emerald-100 border border-emerald-200 text-emerald-600 flex items-center justify-center text-xl shadow-xs group-hover:scale-105 transition-transform">
-            🩺
-          </div>
-          <span className="text-[10px] font-extrabold text-slate-700 text-center leading-tight">Consulta</span>
+          <Icon3D type="consulta" size="md" />
+          <span className="text-[10px] font-extrabold text-slate-800 text-center leading-tight">Consulta</span>
         </Link>
 
         <Link href="/client/request-service" className="flex flex-col items-center gap-1.5 group">
-          <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-sky-50 to-sky-100 border border-sky-200 text-sky-600 flex items-center justify-center text-xl shadow-xs group-hover:scale-105 transition-transform">
-            🧼
-          </div>
-          <span className="text-[10px] font-extrabold text-slate-700 text-center leading-tight">Baño & Corte</span>
+          <Icon3D type="bano" size="md" />
+          <span className="text-[10px] font-extrabold text-slate-800 text-center leading-tight">Baño & Corte</span>
         </Link>
 
         <Link href="/client/shop" className="flex flex-col items-center gap-1.5 group">
-          <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-amber-50 to-amber-100 border border-amber-200 text-amber-600 flex items-center justify-center text-xl shadow-xs group-hover:scale-105 transition-transform">
-            💊
-          </div>
-          <span className="text-[10px] font-extrabold text-slate-700 text-center leading-tight">Farmacia</span>
+          <Icon3D type="farmacia" size="md" />
+          <span className="text-[10px] font-extrabold text-slate-800 text-center leading-tight">Farmacia</span>
         </Link>
       </div>
 
-      {/* 4. Active Pet Health Summary Card (Clean Apple/Rappi Pay Style) */}
+      {/* 4. Active Pet Health Card */}
       <div className="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-clean-card flex flex-col gap-4">
-        {/* Card Top: Pet Avatar & Health Status */}
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3.5">
             <div className="relative">
@@ -195,7 +185,7 @@ export default function ClientPetsPage() {
           </div>
         </div>
 
-        {/* Prescription Alert pill */}
+        {/* Prescription Alert */}
         {currentPet.activePrescription && (
           <div className="bg-amber-500/10 border border-amber-500/20 p-3.5 rounded-2xl flex flex-col gap-1">
             <div className="flex items-center justify-between text-xs font-black text-amber-900">
@@ -203,7 +193,7 @@ export default function ClientPetsPage() {
                 <Pill className="w-4 h-4 text-amber-600" /> Dosis Pendiente:
               </span>
               <span className="text-[10px] bg-white text-amber-900 px-2 py-0.5 rounded-full font-extrabold border border-amber-200">
-                {currentPet.activePrescription.nextDose}
+                {currentPet.nextDose || currentPet.activePrescription.nextDose}
               </span>
             </div>
             <p className="font-extrabold text-xs text-slate-900 mt-1">{currentPet.activePrescription.medication}</p>
@@ -211,7 +201,7 @@ export default function ClientPetsPage() {
           </div>
         )}
 
-        {/* Vaccines & Consultations Horizontal Chips */}
+        {/* Vaccines & Consultations */}
         <div className="grid grid-cols-2 gap-2 text-xs">
           <div className="bg-slate-50 p-3 rounded-2xl border border-slate-100 flex items-center gap-2">
             <Syringe className="w-4 h-4 text-rappi-500 shrink-0" />
