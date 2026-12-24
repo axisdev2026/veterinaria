@@ -17,7 +17,9 @@ import {
   X,
   User,
   ChevronRight,
-  ArrowLeft
+  ArrowLeft,
+  Building2,
+  Users
 } from 'lucide-react';
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
@@ -26,6 +28,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   const navItems = [
     { name: 'Dashboard', href: '/admin/dashboard', icon: LayoutDashboard },
+    { name: 'Sucursales & Personal', href: '/admin/branches', icon: Building2 }, // NUEVO MODULO
     { name: 'Expedientes & Mascotas', href: '/admin/pets', icon: Dog },
     { name: 'Agenda de Citas', href: '/admin/appointments', icon: Calendar },
     { name: 'Ventas & Gastos', href: '/admin/finances', icon: DollarSign },
@@ -57,7 +60,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           mobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        <div className="flex flex-col gap-8">
+        <div className="flex flex-col gap-6">
           {/* Brand Logo */}
           <div className="flex items-center justify-between">
             <Link href="/admin/dashboard" className="flex items-center gap-3">
@@ -66,15 +69,15 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               </div>
               <div>
                 <h2 className="font-black text-xl text-slate-900 tracking-tight">VetCare</h2>
-                <Badge3D variant="green" className="text-[10px] py-0 px-2">
-                  Panel Clínica
+                <Badge3D variant="green" className="text-[10px] py-0 px-2 mt-0.5">
+                  Sucursal Centro
                 </Badge3D>
               </div>
             </Link>
           </div>
 
           {/* Navigation Items */}
-          <nav className="flex flex-col gap-2">
+          <nav className="flex flex-col gap-1.5 overflow-y-auto pr-2">
             {navItems.map((item) => {
               const Icon = item.icon;
               const isActive = pathname === item.href;
@@ -83,9 +86,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                   key={item.href}
                   href={item.href}
                   onClick={() => setMobileMenuOpen(false)}
-                  className={`flex items-center justify-between px-4 py-3.5 rounded-2xl font-extrabold text-xs tracking-tight transition-all duration-200 ${
+                  className={`flex items-center justify-between px-4 py-3 rounded-2xl font-extrabold text-xs tracking-tight transition-all duration-200 ${
                     isActive
-                      ? 'bg-vetGreen-500 text-white shadow-btn-green-3d border-b-4 border-vetGreen-700'
+                      ? 'bg-pawsBlue-500 text-white shadow-btn-paws border-b-4 border-pawsBlue-800'
                       : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
                   }`}
                 >
@@ -101,14 +104,14 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         </div>
 
         {/* User Profile & Back to Main */}
-        <div className="flex flex-col gap-4 border-t border-slate-200 pt-5">
+        <div className="flex flex-col gap-4 border-t border-slate-200 pt-5 mt-4">
           <div className="flex items-center gap-3 bg-slate-50 p-3 rounded-2xl border border-slate-200">
-            <div className="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-black">
+            <div className="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-black shrink-0">
               <User className="w-5 h-5" />
             </div>
             <div className="flex flex-col overflow-hidden">
               <span className="font-extrabold text-xs text-slate-900 truncate">Dr. Roberto Silva</span>
-              <span className="text-[11px] text-slate-500 font-semibold">Veterinario Principal</span>
+              <span className="text-[10px] text-slate-500 font-semibold truncate">Dueño / Admin General</span>
             </div>
           </div>
 
