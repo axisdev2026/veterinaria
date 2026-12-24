@@ -1,7 +1,8 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
+import { motion, AnimatePresence } from 'framer-motion';
 import { Card3D } from '@/components/ui/Card3D';
 import { Button3D } from '@/components/ui/Button3D';
 import { Badge3D } from '@/components/ui/Badge3D';
@@ -11,91 +12,65 @@ import {
   DollarSign,
   MessageSquare,
   Plus,
-  Dog,
-  Cat,
   Clock,
   MapPin,
-  TrendingUp,
   CheckCircle2,
-  AlertCircle,
   ArrowRight,
-  Zap
+  Zap,
+  BellRing,
+  FileText,
+  User,
+  ShieldCheck
 } from 'lucide-react';
 
 export default function AdminDashboard() {
-  const metrics = [
+  // Simulación de "Pedidos de Servicio" estilo Uber Eats
+  const [incomingRequests, setIncomingRequests] = useState([
     {
-      title: 'Citas de Hoy',
-      value: '14',
-      subtitle: '4 consultorio, 10 a domicilio',
-      icon: Calendar,
-      variant: 'green' as const,
-      badge: '+3 vs ayer',
-    },
-    {
-      title: 'Visitas a Domicilio',
-      value: '6 Activas',
-      subtitle: '2 veterinarios en ruta',
-      icon: Navigation,
-      variant: 'blue' as const,
-      badge: 'GPS Vivo',
-    },
-    {
-      title: 'Ventas del Día',
-      value: '$8,450.00',
-      subtitle: 'Consultas + Medicamentos',
-      icon: DollarSign,
-      variant: 'amber' as const,
-      badge: 'Caja Abierta',
-    },
-    {
-      title: 'WhatsApp & IA',
-      value: '2,420 Msjs',
-      subtitle: 'Bot conversacional 24/7',
-      icon: MessageSquare,
-      variant: 'rappi' as const,
-      badge: 'Bot Activo',
-    },
-  ];
-
-  const recentAppointments = [
-    {
-      id: '1',
+      id: 'req_001',
       petName: 'Max',
-      species: 'Perro (Golden Retriever)',
-      owner: 'Carlos Mendoza',
-      service: 'Baño + Vacuna Quíntuple',
-      type: 'home_visit',
-      time: '10:30 AM',
-      status: 'in_transit',
+      petPhoto: 'https://images.unsplash.com/photo-1552053831-71594a27632d?auto=format&fit=crop&q=80&w=400',
+      ownerName: 'Carlos Mendoza',
+      ownerPhoto: 'https://randomuser.me/api/portraits/men/32.jpg',
+      service: 'Baño de Estética + Vacuna',
+      type: 'home_visit', // Requiere aceptación
+      time: 'Justo Ahora',
+      status: 'pending_acceptance', // pending_acceptance -> accepted -> in_transit
       cost: '$650.00',
+      petId: '1'
     },
     {
-      id: '2',
+      id: 'req_002',
       petName: 'Michi',
-      species: 'Gato (Persa)',
-      owner: 'Laura Gómez',
-      service: 'Consulta de Especialidad',
-      type: 'clinic',
-      time: '11:15 AM',
-      status: 'confirmed',
-      cost: '$450.00',
+      petPhoto: 'https://images.unsplash.com/photo-1514888286974-6c03e2ca1dba?auto=format&fit=crop&q=80&w=400',
+      ownerName: 'Laura Gómez',
+      ownerPhoto: 'https://randomuser.me/api/portraits/women/44.jpg',
+      service: 'Consulta Médica de Revisión',
+      type: 'clinic', // Se auto-agenda
+      time: 'Hace 5 min',
+      status: 'auto_scheduled',
+      cost: '$500.00',
+      petId: '2'
     },
-    {
-      id: '3',
-      petName: 'Rocky',
-      species: 'Perro (Bulldog Francés)',
-      owner: 'Andrea Ruiz',
-      service: 'Revisión Médica & Dermatología',
-      type: 'home_visit',
-      time: '01:00 PM',
-      status: 'pending',
-      cost: '$800.00',
-    },
+  ]);
+
+  const handleAcceptHomeVisit = (id: string) => {
+    setIncomingRequests(reqs => reqs.map(r => r.id === id ? { ...r, status: 'accepted' } : r));
+  };
+
+  const handleStartTransit = (id: string) => {
+    setIncomingRequests(reqs => reqs.map(r => r.id === id ? { ...r, status: 'in_transit' } : r));
+  };
+
+  const metrics = [
+    { title: 'Citas de Hoy', value: '14', subtitle: '4 consultorio, 10 a domicilio', icon: Calendar, variant: 'blue' as const, badge: '+3 vs ayer' },
+    { title: 'Visitas a Domicilio', value: '6 Activas', subtitle: '2 veterinarios en ruta', icon: Navigation, variant: 'blue' as const, badge: 'GPS Vivo' },
+    { title: 'Ventas del Día', value: '$8,450.00', subtitle: 'Consultas + Medicamentos', icon: DollarSign, variant: 'amber' as const, badge: 'Caja Abierta' },
+    { title: 'WhatsApp & IA', value: '2,420 Msjs', subtitle: 'Bot conversacional 24/7', icon: MessageSquare, variant: 'blue' as const, badge: 'Bot Activo' },
   ];
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-8 pb-10">
       {/* Welcome Banner */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -109,22 +84,144 @@ export default function AdminDashboard() {
 
         <div className="flex items-center gap-3">
           <Link href="/admin/pets">
-            <Button3D variant="green" icon={<Plus className="w-4 h-4" />}>
-              Nueva Consulta
+            <Button3D variant="blue" icon={<Plus className="w-4 h-4" />}>
+              Nuevo Expediente
             </Button3D>
           </Link>
         </div>
       </div>
 
-      {/* Metrics Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+      {/* --- UBER EATS STYLE ORDER ALERT SECTION --- */}
+      <div className="flex flex-col gap-4">
+        <h2 className="text-xl font-black text-slate-900 flex items-center gap-2">
+          <BellRing className="w-5 h-5 text-amber-500 animate-bounce" /> Solicitudes Recientes (Live)
+        </h2>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <AnimatePresence>
+            {incomingRequests.map((req) => (
+              <motion.div
+                key={req.id}
+                initial={{ opacity: 0, y: -20 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.9 }}
+                className="w-full"
+              >
+                <Card3D className={`bg-white border-2 p-5 flex flex-col gap-4 rounded-[28px] shadow-paws-card transition-all ${
+                  req.status === 'pending_acceptance' ? 'border-amber-400 shadow-[0_0_20px_rgba(251,191,36,0.3)]' :
+                  req.status === 'accepted' ? 'border-pawsBlue-400' :
+                  req.status === 'auto_scheduled' ? 'border-emerald-400' : 'border-slate-200'
+                }`}>
+
+                  {/* Status Header */}
+                  <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                    <div className="flex items-center gap-2">
+                      {req.type === 'home_visit' ? (
+                        <Badge3D variant="amber">🚗 Solicitud a Domicilio</Badge3D>
+                      ) : (
+                        <Badge3D variant="green">🏥 Cita en Clínica</Badge3D>
+                      )}
+                      <span className="text-[10px] font-bold text-slate-400">{req.time}</span>
+                    </div>
+
+                    {req.status === 'pending_acceptance' && (
+                      <span className="flex items-center gap-1 text-[11px] font-black text-amber-600 animate-pulse">
+                        <Clock className="w-3.5 h-3.5" /> Esperando Aceptación
+                      </span>
+                    )}
+                    {req.status === 'auto_scheduled' && (
+                      <span className="flex items-center gap-1 text-[11px] font-black text-emerald-600">
+                        <CheckCircle2 className="w-3.5 h-3.5" /> Auto-Agendado
+                      </span>
+                    )}
+                    {req.status === 'accepted' && (
+                      <span className="flex items-center gap-1 text-[11px] font-black text-pawsBlue-600">
+                        <CheckCircle2 className="w-3.5 h-3.5" /> Aceptado
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Client & Pet Info */}
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-4">
+                      {/* Pet & Owner Avatars Stacked */}
+                      <div className="relative w-14 h-14">
+                        <img src={req.petPhoto} alt={req.petName} className="w-12 h-12 rounded-full object-cover border-2 border-white shadow-sm absolute top-0 left-0 z-10" />
+                        <img src={req.ownerPhoto} alt={req.ownerName} className="w-8 h-8 rounded-full object-cover border-2 border-white shadow-sm absolute bottom-0 right-0 z-20" />
+                      </div>
+
+                      <div>
+                        <h3 className="font-black text-lg text-slate-900">{req.petName}</h3>
+                        <div className="flex items-center gap-1 text-xs text-slate-500 font-bold">
+                          <User className="w-3 h-3" /> Dueño: {req.ownerName}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="text-right">
+                      <span className="block font-black text-lg text-pawsBlue-600">{req.cost}</span>
+                      <span className="text-[10px] font-bold text-slate-400">Total a cobrar</span>
+                    </div>
+                  </div>
+
+                  {/* Requested Service */}
+                  <div className="bg-slate-50 p-3 rounded-xl border border-slate-100 flex items-center justify-between mt-1">
+                    <span className="font-extrabold text-xs text-slate-800">{req.service}</span>
+                    <Link href={`/admin/pets?petId=${req.petId}`}>
+                      <button className="text-[10px] font-black text-pawsBlue-600 flex items-center gap-1 hover:underline">
+                        <FileText className="w-3 h-3" /> Ver Historial Médico
+                      </button>
+                    </Link>
+                  </div>
+
+                  {/* Call to Actions (Uber Eats Style) */}
+                  <div className="flex gap-3 pt-2">
+                    {req.status === 'pending_acceptance' && (
+                      <>
+                        <Button3D variant="outline" fullWidth size="md">
+                          Rechazar
+                        </Button3D>
+                        <Button3D variant="blue" fullWidth size="md" icon={<CheckCircle2 className="w-4 h-4" />} onClick={() => handleAcceptHomeVisit(req.id)}>
+                          Aceptar Pedido
+                        </Button3D>
+                      </>
+                    )}
+
+                    {req.status === 'accepted' && (
+                      <Button3D variant="blue" fullWidth size="md" icon={<Navigation className="w-4 h-4" />} onClick={() => handleStartTransit(req.id)}>
+                        Marcar: "En Camino al Domicilio"
+                      </Button3D>
+                    )}
+
+                    {req.status === 'in_transit' && (
+                      <div className="w-full bg-sky-50 text-sky-700 font-black text-xs p-3 rounded-2xl flex items-center justify-center gap-2 border border-sky-200">
+                        <Navigation className="w-4 h-4 animate-pulse" /> Veterinario en Camino (GPS Activo)
+                      </div>
+                    )}
+
+                    {req.status === 'auto_scheduled' && (
+                      <div className="w-full bg-emerald-50 text-emerald-700 font-black text-xs p-3 rounded-2xl flex items-center justify-center gap-2 border border-emerald-200">
+                        <ShieldCheck className="w-4 h-4" /> El cliente pasará al consultorio.
+                      </div>
+                    )}
+                  </div>
+
+                </Card3D>
+              </motion.div>
+            ))}
+          </AnimatePresence>
+        </div>
+      </div>
+
+      {/* --- DASHBOARD METRICS --- */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mt-4">
         {metrics.map((m, idx) => {
           const Icon = m.icon;
           return (
             <Card3D key={idx} className="bg-white border border-slate-100 p-6 flex flex-col justify-between gap-4 rounded-[28px] shadow-clean-card">
               <div className="flex items-center justify-between">
-                <div className="w-12 h-12 rounded-2xl bg-slate-50 border border-slate-200 text-slate-900 flex items-center justify-center font-bold shadow-sm">
-                  <Icon className="w-6 h-6 text-rappi-500" />
+                <div className="w-12 h-12 rounded-2xl bg-pawsBlue-50 border border-pawsBlue-100 text-pawsBlue-600 flex items-center justify-center font-bold shadow-sm">
+                  <Icon className="w-6 h-6" />
                 </div>
                 <Badge3D variant={m.variant}>{m.badge}</Badge3D>
               </div>
@@ -137,89 +234,6 @@ export default function AdminDashboard() {
             </Card3D>
           );
         })}
-      </div>
-
-      {/* Main Grid Section */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        {/* Appointments Table */}
-        <div className="lg:col-span-2 flex flex-col gap-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-xl font-black text-slate-900 flex items-center gap-2">
-              <Calendar className="w-5 h-5 text-vetGreen-600" /> Citas del Día
-            </h2>
-            <Link href="/admin/appointments" className="text-xs font-black text-rappi-500 flex items-center gap-1">
-              Ver todas <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
-          </div>
-
-          <div className="flex flex-col gap-3">
-            {recentAppointments.map((app) => (
-              <Card3D key={app.id} className="bg-white border border-slate-100 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-2xl shadow-sm">
-                <div className="flex items-center gap-3.5">
-                  <div className="w-12 h-12 rounded-2xl bg-slate-100 flex items-center justify-center text-slate-800 font-bold text-lg shrink-0">
-                    {app.species.includes('Perro') ? <Dog className="w-6 h-6 text-rappi-500" /> : <Cat className="w-6 h-6 text-sky-500" />}
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <h4 className="font-extrabold text-base text-slate-900">{app.petName}</h4>
-                      <span className="text-xs font-bold text-slate-400">({app.owner})</span>
-                    </div>
-                    <p className="text-xs font-bold text-slate-600 mt-0.5">{app.service}</p>
-                    <div className="flex items-center gap-2 text-[11px] text-slate-400 font-bold mt-1">
-                      <span className="flex items-center gap-1"><Clock className="w-3 h-3" /> {app.time}</span>
-                      <span>•</span>
-                      <span className="flex items-center gap-1"><MapPin className="w-3 h-3" /> {app.type === 'home_visit' ? 'Visita a Domicilio' : 'Consultorio'}</span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between sm:justify-end gap-3 pt-2 sm:pt-0 border-t sm:border-0 border-slate-100">
-                  <div className="text-right">
-                    <span className="font-black text-slate-900 text-sm block">{app.cost}</span>
-                    <Badge3D variant={app.status === 'in_transit' ? 'amber' : 'green'}>
-                      {app.status === 'in_transit' ? 'En Camino' : 'Confirmada'}
-                    </Badge3D>
-                  </div>
-
-                  {app.type === 'home_visit' && (
-                    <Link href="/admin/tracking">
-                      <Button3D variant="rappi" size="sm" icon={<Navigation className="w-3.5 h-3.5" />}>
-                        GPS
-                      </Button3D>
-                    </Link>
-                  )}
-                </div>
-              </Card3D>
-            ))}
-          </div>
-        </div>
-
-        {/* Quick Actions Panel */}
-        <div className="flex flex-col gap-6">
-          <Card3D className="bg-white border border-slate-100 p-6 flex flex-col gap-5 rounded-[28px] shadow-clean-card">
-            <h3 className="text-lg font-black text-slate-900 flex items-center gap-2">
-              <Zap className="w-5 h-5 text-rappi-500" /> Acciones Rápidas
-            </h3>
-
-            <div className="flex flex-col gap-3">
-              <Link href="/admin/pets">
-                <Button3D variant="green" fullWidth size="md" icon={<Plus className="w-4 h-4" />}>
-                  Nuevo Expediente
-                </Button3D>
-              </Link>
-              <Link href="/admin/finances">
-                <Button3D variant="outline" fullWidth size="md" icon={<DollarSign className="w-4 h-4" />}>
-                  Registrar Venta
-                </Button3D>
-              </Link>
-              <Link href="/admin/whatsapp">
-                <Button3D variant="rappi" fullWidth size="md" icon={<MessageSquare className="w-4 h-4" />}>
-                  Promo WhatsApp Masiva
-                </Button3D>
-              </Link>
-            </div>
-          </Card3D>
-        </div>
       </div>
     </div>
   );
