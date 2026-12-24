@@ -10,7 +10,6 @@ import {
   Search,
   ShoppingCart,
   CheckCircle2,
-  Filter,
   Sparkles
 } from 'lucide-react';
 
@@ -54,24 +53,22 @@ export default function ClientShopPage() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl md:text-3xl font-black text-white tracking-tight flex items-center gap-2">
-            <ShoppingBag className="w-7 h-7 text-amber-400" /> Tienda Veterinaria Online
+          <h1 className="text-2xl md:text-3xl font-black text-slate-900 tracking-tight flex items-center gap-2">
+            <ShoppingBag className="w-7 h-7 text-rappi-500" /> Tienda Rappi-Vet
           </h1>
-          <p className="text-slate-400 text-xs md:text-sm font-medium mt-1">
-            Alimentos de alta gama, medicamentos y productos para tus mascotas.
+          <p className="text-slate-500 text-xs md:text-sm font-medium mt-1">
+            Alimentos de alta gama, medicamentos y accesorios con envío express.
           </p>
         </div>
 
-        <div className="relative">
-          <Button3D variant="amber" size="sm" icon={<ShoppingCart className="w-4 h-4" />}>
-            Carrito ({cartCount})
-          </Button3D>
-        </div>
+        <Button3D variant="rappi" size="sm" icon={<ShoppingCart className="w-4 h-4" />}>
+          Carrito ({cartCount})
+        </Button3D>
       </div>
 
       {/* Search Bar */}
       <Input3D
-        icon={<Search className="w-5 h-5" />}
+        icon={<Search className="w-5 h-5 text-slate-400" />}
         placeholder="Buscar alimento, medicamento, shampoo..."
         value={search}
         onChange={(e) => setSearch(e.target.value)}
@@ -80,23 +77,23 @@ export default function ClientShopPage() {
       {/* Products Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
         {products.map((prod) => (
-          <Card3D key={prod.id} depth="md" glass={false} className="bg-slate-800/90 border-slate-700 p-5 flex flex-col justify-between gap-4">
+          <Card3D key={prod.id} className="bg-white border border-slate-100 p-5 flex flex-col justify-between gap-4 rounded-[28px] shadow-clean-card">
             <div className="flex flex-col gap-3">
-              <div className="relative w-full h-44 rounded-2xl overflow-hidden border border-slate-700 bg-slate-900">
+              <div className="relative w-full h-44 rounded-2xl overflow-hidden bg-slate-100 border border-slate-200">
                 <img src={prod.image} alt={prod.name} className="w-full h-full object-cover" />
-                <div className="absolute top-2 left-2">
-                  <Badge3D variant="amber">{prod.category}</Badge3D>
+                <div className="absolute top-2.5 left-2.5">
+                  <Badge3D variant="rappi">{prod.category}</Badge3D>
                 </div>
               </div>
 
               <div>
-                <h3 className="font-extrabold text-base text-white">{prod.name}</h3>
-                <span className="text-2xl font-black text-emerald-400 block mt-1">${prod.price.toFixed(2)}</span>
+                <h3 className="font-extrabold text-base text-slate-900 leading-snug">{prod.name}</h3>
+                <span className="text-2xl font-black text-rappi-500 block mt-1.5">${prod.price.toFixed(2)}</span>
               </div>
             </div>
 
             <Button3D
-              variant="blue"
+              variant="rappi"
               fullWidth
               size="md"
               icon={<ShoppingCart className="w-4 h-4" />}
