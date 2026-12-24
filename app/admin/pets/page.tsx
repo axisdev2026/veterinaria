@@ -27,7 +27,10 @@ import {
   Stethoscope,
   Calendar,
   Sparkles,
-  Camera
+  Camera,
+  Thermometer,
+  Clock,
+  Check
 } from 'lucide-react';
 
 interface Prescription {
@@ -42,6 +45,8 @@ interface MedicalRecord {
   vet: string;
   reason: string;
   diagnosis: string;
+  weight?: string;
+  temperature?: string;
 }
 
 interface PetExpediente {
@@ -90,7 +95,7 @@ function AdminPetsContent() {
         { name: 'Amoxicilina + Ac. Clavulánico', dosage: '1 tab / 12 hrs', duration: '7 días', status: 'Activa' }
       ],
       medicalHistory: [
-        { date: '12 Ene 2026', vet: 'Dr. Roberto Silva', reason: 'Infección leve en oído derecho', diagnosis: 'Otitis externa leve' }
+        { date: '12 Ene 2026', vet: 'Dr. Roberto Silva', reason: 'Infección leve en oído derecho', diagnosis: 'Otitis externa leve', weight: '28.5 kg', temperature: '38.5°C' }
       ]
     },
     {
@@ -109,7 +114,7 @@ function AdminPetsContent() {
       lastConsultation: '20 Diciembre 2025',
       prescriptions: [],
       medicalHistory: [
-        { date: '20 Dic 2025', vet: 'Dra. Elena Ramos', reason: 'Limpieza dental y Profilaxis', diagnosis: 'Sana post-profilaxis' }
+        { date: '20 Dic 2025', vet: 'Dra. Elena Ramos', reason: 'Limpieza dental y Profilaxis', diagnosis: 'Sana post-profilaxis', weight: '4.2 kg', temperature: '38.2°C' }
       ]
     }
   ]);
@@ -141,6 +146,22 @@ function AdminPetsContent() {
   const [initialReason, setInitialReason] = useState('Consulta General Inicial');
   const [initialDiagnosis, setInitialDiagnosis] = useState('Paciente sano en revisión preventiva.');
   const [initialMedication, setInitialMedication] = useState('');
+
+  // STATE FOR SUB-MODALS INSIDE PET EXPEDIENTE
+  const [showNewConsultationModal, setShowNewConsultationModal] = useState(false);
+  const [showNewPrescriptionModal, setShowNewPrescriptionModal] = useState(false);
+
+  // Form State: Add Consultation
+  const [consultReason, setConsultReason] = useState('');
+  const [consultDiagnosis, setConsultDiagnosis] = useState('');
+  const [consultVet, setConsultVet] = useState('Dr. Roberto Silva');
+  const [consultWeight, setConsultWeight] = useState('');
+  const [consultTemp, setConsultTemp] = useState('38.5');
+
+  // Form State: Add Prescription
+  const [rxMedication, setRxMedication] = useState('');
+  const [rxDosage, setRxDosage] = useState('');
+  const [rxDuration, setRxDuration] = useState('7 días');
 
   // Anti-Duplicate Lookup
   const existingOwnerMatch = petsList.find(p =>
@@ -188,7 +209,7 @@ function AdminPetsContent() {
         { name: initialMedication, dosage: 'Según indicación', duration: '5 días', status: 'Activa' }
       ] : [],
       medicalHistory: [
-        { date: 'Hoy (Ahora)', vet: 'Dr. Roberto Silva', reason: initialReason, diagnosis: initialDiagnosis }
+        { date: 'Hoy (Ahora)', vet: 'Dr. Roberto Silva', reason: initialReason, diagnosis: initialDiagnosis, weight: weight ? `${weight} kg` : '10 kg', temperature: '38.5°C' }
       ]
     };
 
@@ -208,6 +229,63 @@ function AdminPetsContent() {
     setAllergiesText('');
   };
 
+  // Add a new consultation entry to selectedPet
+  const handleAddConsultation = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedPet || !consultReason || !consultDiagnosis) return;
+
+    const newRecord: MedicalRecord = {
+      date: 'Hoy (29 Jul)',
+      vet: consultVet,
+      reason: consultReason,
+      diagnosis: consultDiagnosis,
+      weight: consultWeight ? `${consultWeight} kg` : selectedPet.weight,
+      temperature: consultTemp ? `${consultTemp}°C` : '38.5°C'
+    };
+
+    const updatedPet: PetExpediente = {
+      ...selectedPet,
+      weight: consultWeight ? `${consultWeight} kg` : selectedPet.weight,
+      lastConsultation: 'Hoy (29 Jul)',
+      medicalHistory: [newRecord, ...selectedPet.medicalHistory]
+    };
+
+    setSelectedPet(updatedPet);
+    setPetsList(petsList.map(p => p.id === updatedPet.id ? updatedPet : p));
+    setShowNewConsultationModal(false);
+
+    // Reset Form
+    setConsultReason('');
+    setConsultDiagnosis('');
+    setConsultWeight('');
+  };
+
+  // Add a new prescription entry to selectedPet
+  const handleAddPrescription = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedPet || !rxMedication) return;
+
+    const newRx: Prescription = {
+      name: rxMedication,
+      dosage: rxDosage || '1 toma / 12 hrs',
+      duration: rxDuration,
+      status: 'Activa'
+    };
+
+    const updatedPet: PetExpediente = {
+      ...selectedPet,
+      prescriptions: [newRx, ...selectedPet.prescriptions]
+    };
+
+    setSelectedPet(updatedPet);
+    setPetsList(petsList.map(p => p.id === updatedPet.id ? updatedPet : p));
+    setShowNewPrescriptionModal(false);
+
+    // Reset Form
+    setRxMedication('');
+    setRxDosage('');
+  };
+
   const filteredPets = petsList.filter(p =>
     p.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
     p.ownerName.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -223,7 +301,7 @@ function AdminPetsContent() {
             <Dog className="w-8 h-8 text-pawsBlue-600" /> Expedientes Clínicos
           </h1>
           <p className="text-slate-500 font-medium text-sm mt-1">
-            Alta de clientes, pacientes y sincronización anti-duplicados por correo o teléfono.
+            Alta de clientes, registros de consultas, recetas médicas y prevención anti-duplicados.
           </p>
         </div>
 
@@ -530,7 +608,7 @@ function AdminPetsContent() {
               </button>
             </div>
 
-            {/* Datos del Dueño */}
+            {/* Datos del Dueño Sincronizado */}
             <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 flex flex-col gap-2 text-xs font-bold text-slate-700">
               <span className="text-slate-900 uppercase font-black tracking-wide flex items-center gap-1.5 text-[11px]">
                 <User className="w-4 h-4 text-pawsBlue-600" /> Información del Propietario Sincronizado
@@ -543,24 +621,184 @@ function AdminPetsContent() {
               </div>
             </div>
 
-            {/* Historial de Consultas */}
+            {/* SECCION DE ACCIONES CLINICAS RAPIDAS (NUEVA CONSULTA Y NUEVA RECETA) */}
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+              <h3 className="font-black text-lg text-slate-900 flex items-center gap-2">
+                <Stethoscope className="w-5 h-5 text-pawsBlue-600" /> Historial de Consultas Médicas
+              </h3>
+              <div className="flex items-center gap-2">
+                <Button3D variant="blue" size="sm" icon={<Plus className="w-3.5 h-3.5" />} onClick={() => setShowNewConsultationModal(true)}>
+                  Registrar Consulta
+                </Button3D>
+                <Button3D variant="amber" size="sm" icon={<Pill className="w-3.5 h-3.5" />} onClick={() => setShowNewPrescriptionModal(true)}>
+                  Emitir Receta
+                </Button3D>
+              </div>
+            </div>
+
+            {/* LISTA DE CONSULTAS REGISTRADAS */}
             <div className="flex flex-col gap-3">
-              <h3 className="font-black text-lg text-slate-900 flex items-center gap-2"><FileText className="w-5 h-5 text-pawsBlue-600" /> Historial de Consultas</h3>
               {selectedPet.medicalHistory.map((h: any, idx: number) => (
-                <div key={idx} className="bg-slate-50 p-4 rounded-2xl border border-slate-100">
-                  <div className="flex justify-between text-xs font-bold text-slate-500 mb-1">
-                    <span>{h.date}</span>
-                    <span>{h.vet}</span>
+                <div key={idx} className="bg-slate-50 p-4 rounded-2xl border border-slate-200 flex flex-col gap-2">
+                  <div className="flex justify-between items-center text-xs font-bold border-b border-slate-200 pb-2">
+                    <span className="text-pawsBlue-600 font-extrabold flex items-center gap-1"><Calendar className="w-3.5 h-3.5" /> {h.date}</span>
+                    <span className="text-slate-600">{h.vet}</span>
                   </div>
-                  <p className="text-sm font-black text-slate-900">Motivo: {h.reason}</p>
-                  <p className="text-xs font-medium text-slate-700 mt-1">Diagnóstico: {h.diagnosis}</p>
+                  <div className="flex items-center justify-between text-xs font-bold text-slate-600">
+                    <span className="text-slate-900 font-extrabold">Motivo: {h.reason}</span>
+                    <div className="flex items-center gap-3 text-[11px] text-slate-500 font-mono">
+                      {h.weight && <span>⚖️ {h.weight}</span>}
+                      {h.temperature && <span>🌡️ {h.temperature}</span>}
+                    </div>
+                  </div>
+                  <p className="text-xs font-medium text-slate-700 bg-white p-2.5 rounded-xl border border-slate-100">
+                    <strong>Diagnóstico / Tratamiento:</strong> {h.diagnosis}
+                  </p>
                 </div>
               ))}
+            </div>
+
+            {/* SECCION DE RECETAS Y TRATAMIENTOS ACTIVOS */}
+            <div className="flex flex-col gap-3 border-t border-slate-100 pt-4">
+              <div className="flex items-center justify-between">
+                <h3 className="font-black text-base text-slate-900 flex items-center gap-2">
+                  <Pill className="w-5 h-5 text-amber-500" /> Recetas & Tratamientos Activos ({selectedPet.prescriptions.length})
+                </h3>
+              </div>
+
+              {selectedPet.prescriptions.length === 0 ? (
+                <p className="text-xs font-bold text-slate-400 bg-slate-50 p-3 rounded-2xl border border-slate-100 text-center">Sin tratamientos activos actualmente</p>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {selectedPet.prescriptions.map((rx, idx) => (
+                    <div key={idx} className="bg-amber-50/60 border border-amber-200 p-3.5 rounded-2xl flex flex-col gap-1.5">
+                      <div className="flex items-center justify-between">
+                        <span className="font-extrabold text-xs text-amber-950">{rx.name}</span>
+                        <Badge3D variant="amber" className="text-[9px]">{rx.status}</Badge3D>
+                      </div>
+                      <span className="text-xs font-bold text-slate-700">Dosis: {rx.dosage}</span>
+                      <span className="text-[10px] font-semibold text-slate-500">Duración: {rx.duration}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
 
           </Card3D>
         </div>
       )}
+
+      {/* SUB-MODAL: REGISTRAR NUEVA CONSULTA / SEGUIMIENTO */}
+      {showNewConsultationModal && selectedPet && (
+        <div className="fixed inset-0 z-[70] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-[32px] border-2 border-slate-100 shadow-2xl max-w-lg w-full p-6 flex flex-col gap-5">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div>
+                <h3 className="text-lg font-black text-slate-900 flex items-center gap-2">
+                  <Stethoscope className="w-5 h-5 text-pawsBlue-600" /> Registrar Consulta para {selectedPet.name}
+                </h3>
+                <p className="text-xs text-slate-500 font-bold">Captura de revisión médica, constantes y tratamiento.</p>
+              </div>
+              <button onClick={() => setShowNewConsultationModal(false)} className="text-slate-400 hover:text-slate-600 font-black">✕</button>
+            </div>
+
+            <form onSubmit={handleAddConsultation} className="flex flex-col gap-4">
+              <Input3D
+                label="Motivo de la Consulta / Síntomas"
+                required
+                icon={<FileText className="w-5 h-5 text-slate-400" />}
+                placeholder="Ej. Revisión post-operatoria / Vacuna de refuerzo"
+                value={consultReason}
+                onChange={(e) => setConsultReason(e.target.value)}
+              />
+
+              <div className="grid grid-cols-2 gap-3">
+                <Input3D
+                  label="Peso Actual (kg)"
+                  icon={<Weight className="w-5 h-5 text-slate-400" />}
+                  placeholder="Ej. 28.5"
+                  value={consultWeight}
+                  onChange={(e) => setConsultWeight(e.target.value)}
+                />
+                <Input3D
+                  label="Temperatura (°C)"
+                  icon={<Thermometer className="w-5 h-5 text-slate-400" />}
+                  placeholder="38.5"
+                  value={consultTemp}
+                  onChange={(e) => setConsultTemp(e.target.value)}
+                />
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <label className="text-xs font-black text-slate-700 uppercase">Diagnóstico Médico & Indicaciones</label>
+                <textarea
+                  rows={3}
+                  required
+                  className="w-full text-xs font-bold bg-white border-2 border-slate-200 rounded-2xl p-3 text-slate-800 focus:border-pawsBlue-500 focus:outline-none"
+                  placeholder="Diagnóstico clínico, respuesta al tratamiento y recomendaciones..."
+                  value={consultDiagnosis}
+                  onChange={(e) => setConsultDiagnosis(e.target.value)}
+                />
+              </div>
+
+              <div className="flex gap-2 mt-2">
+                <Button3D type="button" variant="ghost" fullWidth onClick={() => setShowNewConsultationModal(false)}>Cancelar</Button3D>
+                <Button3D type="submit" variant="blue" fullWidth icon={<Check className="w-4 h-4" />}>Guardar Consulta</Button3D>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* SUB-MODAL: EMITIR NUEVA RECETA / TRATAMIENTO */}
+      {showNewPrescriptionModal && selectedPet && (
+        <div className="fixed inset-0 z-[70] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-[32px] border-2 border-slate-100 shadow-2xl max-w-lg w-full p-6 flex flex-col gap-5">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div>
+                <h3 className="text-lg font-black text-slate-900 flex items-center gap-2">
+                  <Pill className="w-5 h-5 text-amber-500" /> Emitir Receta para {selectedPet.name}
+                </h3>
+                <p className="text-xs text-slate-500 font-bold">Prescripción médica activa visible en el carnet del cliente.</p>
+              </div>
+              <button onClick={() => setShowNewPrescriptionModal(false)} className="text-slate-400 hover:text-slate-600 font-black">✕</button>
+            </div>
+
+            <form onSubmit={handleAddPrescription} className="flex flex-col gap-4">
+              <Input3D
+                label="Nombre del Medicamento / Fármaco"
+                required
+                icon={<Pill className="w-5 h-5 text-slate-400" />}
+                placeholder="Ej. Ketoconazol 250ml / Simparica Trio"
+                value={rxMedication}
+                onChange={(e) => setRxMedication(e.target.value)}
+              />
+
+              <div className="grid grid-cols-2 gap-3">
+                <Input3D
+                  label="Dosis & Frecuencia"
+                  required
+                  placeholder="Ej. 1 pastilla c/ 12 hrs"
+                  value={rxDosage}
+                  onChange={(e) => setRxDosage(e.target.value)}
+                />
+                <Input3D
+                  label="Duración del Tratamiento"
+                  placeholder="Ej. 7 días"
+                  value={rxDuration}
+                  onChange={(e) => setRxDuration(e.target.value)}
+                />
+              </div>
+
+              <div className="flex gap-2 mt-2">
+                <Button3D type="button" variant="ghost" fullWidth onClick={() => setShowNewPrescriptionModal(false)}>Cancelar</Button3D>
+                <Button3D type="submit" variant="amber" fullWidth icon={<Check className="w-4 h-4" />}>Emitir Receta</Button3D>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
     </div>
   );
 }
