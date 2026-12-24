@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { motion } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
 import { Icon3D } from '@/components/ui/Icon3D';
 import { Button3D } from '@/components/ui/Button3D';
 import { Badge3D } from '@/components/ui/Badge3D';
@@ -16,16 +16,39 @@ import {
   ShieldCheck,
   ChevronRight,
   Sparkles,
-  Navigation,
-  Clock,
-  Zap,
-  Calendar,
   Heart,
-  Search
+  ChevronLeft
 } from 'lucide-react';
 
 export default function ClientPetsPage() {
   const [activePetId, setActivePetId] = useState('1');
+  const [currentBannerIndex, setCurrentBannerIndex] = useState(0);
+
+  // Mock Promotional Banners (From Supabase logic)
+  const promotionalBanners = [
+    {
+      id: '1',
+      title: '20% OFF Baño a Domicilio',
+      desc: 'Este fin de semana para perros y gatos.',
+      imgUrl: 'https://images.unsplash.com/photo-1516734212186-a967f81ad0d7?auto=format&fit=crop&q=80&w=800',
+      actionUrl: '/client/request-service?service=grooming'
+    },
+    {
+      id: '2',
+      title: 'Descuento en Alimento Premium',
+      desc: 'Compra 2 bultos Pro Plan y lleva premios.',
+      imgUrl: 'https://images.unsplash.com/photo-1589924691995-400dc9ecc119?auto=format&fit=crop&q=80&w=800',
+      actionUrl: '/client/shop'
+    }
+  ];
+
+  // Auto-slide banners
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setCurrentBannerIndex((prev) => (prev + 1) % promotionalBanners.length);
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [promotionalBanners.length]);
 
   const pets = [
     {
@@ -56,11 +79,7 @@ export default function ClientPetsPage() {
       photoUrl: 'https://images.unsplash.com/photo-1514888286974-6c03e2ca1dba?auto=format&fit=crop&q=80&w=800',
       status: 'En tratamiento',
       healthScore: 88,
-      activePrescription: {
-        medication: 'Gotas Ketoconazol',
-        dosage: '2 gotas en oído derecho',
-        nextDose: 'Mañana 09:00 AM',
-      },
+      activePrescription: null,
       nextVaccine: '10 Abr 2026 (Triple)',
       lastConsultation: '20 Dic 2025',
     },
@@ -71,7 +90,7 @@ export default function ClientPetsPage() {
   return (
     <div className="flex flex-col gap-5 text-slate-900 font-sans">
 
-      {/* 1. Envato Hero Banner Title */}
+      {/* 1. Header Banner */}
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
@@ -87,7 +106,52 @@ export default function ClientPetsPage() {
         </Badge3D>
       </div>
 
-      {/* 2. Filter Pills Category Selector */}
+      {/* 2. DYNAMIC PROMO SLIDER (Rappi / Uber Eats Style) */}
+      <div className="relative w-full h-40 rounded-[28px] overflow-hidden shadow-paws-card border border-pawsBlue-100 group">
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={currentBannerIndex}
+            initial={{ opacity: 0, x: 50 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -50 }}
+            transition={{ duration: 0.3 }}
+            className="absolute inset-0"
+          >
+            <Link href={promotionalBanners[currentBannerIndex].actionUrl}>
+              <div className="w-full h-full relative cursor-pointer">
+                <img
+                  src={promotionalBanners[currentBannerIndex].imgUrl}
+                  alt="Promo"
+                  className="w-full h-full object-cover"
+                />
+                <div className="absolute inset-0 bg-gradient-to-r from-slate-900/80 via-slate-900/40 to-transparent" />
+
+                <div className="absolute top-0 left-0 bottom-0 p-5 flex flex-col justify-center w-2/3">
+                  <Badge3D variant="blue" className="w-fit mb-2 text-[10px] py-0 px-2 bg-pawsBlue-500 border-pawsBlue-400 text-white">Promo</Badge3D>
+                  <h3 className="text-lg font-black text-white leading-tight drop-shadow-md">
+                    {promotionalBanners[currentBannerIndex].title}
+                  </h3>
+                  <p className="text-[10px] font-bold text-slate-200 mt-1 line-clamp-2">
+                    {promotionalBanners[currentBannerIndex].desc}
+                  </p>
+                </div>
+              </div>
+            </Link>
+          </motion.div>
+        </AnimatePresence>
+
+        {/* Slider Dots */}
+        <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-1.5 z-10">
+          {promotionalBanners.map((_, idx) => (
+            <div
+              key={idx}
+              className={`h-1.5 rounded-full transition-all ${idx === currentBannerIndex ? 'w-4 bg-white' : 'w-1.5 bg-white/50'}`}
+            />
+          ))}
+        </div>
+      </div>
+
+      {/* 3. Filter Pills Category Selector */}
       <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
         {pets.map((p) => {
           const isSelected = p.id === activePetId;
@@ -111,10 +175,9 @@ export default function ClientPetsPage() {
         </button>
       </div>
 
-      {/* 3. BORDERLESS PET HERO CARD */}
+      {/* 4. BORDERLESS PET HERO CARD */}
       <div className="bg-white rounded-[32px] p-5 border border-pawsBlue-100/80 shadow-paws-card flex flex-col gap-4 relative overflow-hidden">
 
-        {/* Full-bleed Image */}
         <div className="relative w-full h-56 rounded-2xl overflow-hidden shadow-md">
           <img
             src={currentPet.photoUrl}
@@ -123,7 +186,6 @@ export default function ClientPetsPage() {
           />
           <div className="absolute inset-0 bg-gradient-to-t from-slate-900/60 via-transparent to-transparent pointer-events-none" />
 
-          {/* Overlays */}
           <div className="absolute top-3 left-3">
             <Badge3D variant="white" icon={<Sparkles className="w-3 h-3 text-pawsBlue-500" />}>
               {currentPet.species === 'dog' ? '🐶 Perro' : '🐱 Gato'}
@@ -141,7 +203,6 @@ export default function ClientPetsPage() {
           </div>
         </div>
 
-        {/* Prescription */}
         {currentPet.activePrescription && (
           <div className="bg-pawsBlue-50/80 border border-pawsBlue-100 p-3.5 rounded-2xl flex flex-col gap-1">
             <div className="flex items-center justify-between text-xs font-black text-pawsBlue-800">
@@ -157,7 +218,6 @@ export default function ClientPetsPage() {
           </div>
         )}
 
-        {/* History */}
         <div className="grid grid-cols-2 gap-2 text-xs">
           <div className="bg-slate-50 p-3 rounded-2xl border border-slate-100 flex items-center gap-2">
             <Syringe className="w-4 h-4 text-pawsBlue-500 shrink-0" />
@@ -175,13 +235,19 @@ export default function ClientPetsPage() {
             </div>
           </div>
         </div>
+
+        <Link href="/client/request-service">
+          <Button3D variant="blue" fullWidth size="lg" icon={<ChevronRight className="w-5 h-5" />}>
+            Solicitar Servicio para {currentPet.name}
+          </Button3D>
+        </Link>
       </div>
 
-      {/* 4. BOXEE-STYLE SERVICES MENU SECTION */}
+      {/* 5. BOXEE-STYLE SERVICES MENU SECTION */}
       <div className="flex flex-col gap-3 pt-2">
         <h2 className="text-base font-black text-slate-900 tracking-tight">Pedir Servicios</h2>
 
-        <Link href={`/client/request-service?petId=${currentPet.id}`}>
+        <Link href={`/client/request-service?petId=${currentPet.id}&service=home_visit`}>
           <motion.div
             whileHover={{ scale: 1.02 }}
             whileTap={{ scale: 0.98 }}
@@ -202,7 +268,7 @@ export default function ClientPetsPage() {
           </motion.div>
         </Link>
 
-        <Link href={`/client/request-service?petId=${currentPet.id}`}>
+        <Link href={`/client/request-service?petId=${currentPet.id}&service=clinic`}>
           <motion.div
             whileHover={{ scale: 1.02 }}
             whileTap={{ scale: 0.98 }}
@@ -223,7 +289,7 @@ export default function ClientPetsPage() {
           </motion.div>
         </Link>
 
-        <Link href={`/client/request-service?petId=${currentPet.id}`}>
+        <Link href={`/client/request-service?petId=${currentPet.id}&service=grooming`}>
           <motion.div
             whileHover={{ scale: 1.02 }}
             whileTap={{ scale: 0.98 }}

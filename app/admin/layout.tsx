@@ -19,7 +19,8 @@ import {
   ChevronRight,
   ArrowLeft,
   Building2,
-  Map
+  Map,
+  Megaphone
 } from 'lucide-react';
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
@@ -35,6 +36,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     { name: 'Expedientes Clínicos', href: '/admin/pets', icon: Dog },
     { name: 'Agenda de Citas', href: '/admin/appointments', icon: Calendar },
     { name: 'Rastreo Flotilla (GPS)', href: '/admin/tracking', icon: Map },
+    { name: 'Marketing & Promos', href: '/admin/promotions', icon: Megaphone },
     { name: 'Ventas & Gastos', href: '/admin/finances', icon: DollarSign },
     { name: 'WhatsApp Bot (IA)', href: '/admin/whatsapp', icon: MessageSquare },
   ];
@@ -80,7 +82,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           </div>
 
           {/* Navigation Items */}
-          <nav className="flex flex-col gap-1.5 overflow-y-auto pr-2">
+          <nav className="flex flex-col gap-1.5 overflow-y-auto pr-2 h-[50vh]">
             {navItems.map((item) => {
               const Icon = item.icon;
               const isActive = pathname === item.href;

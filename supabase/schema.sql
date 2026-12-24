@@ -23,25 +23,23 @@ CREATE TABLE IF NOT EXISTS public.branches (
     phone TEXT,
     is_active BOOLEAN DEFAULT TRUE NOT NULL,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL
-    -- manager_id se agrega después para evitar dependencia circular inicial
 );
 
 -- 3.2. PERFILES DE USUARIO Y PERSONAL (profiles)
 CREATE TABLE IF NOT EXISTS public.profiles (
     id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
-    branch_id UUID REFERENCES public.branches(id) ON DELETE SET NULL, -- Sucursal a la que pertenece el empleado
+    branch_id UUID REFERENCES public.branches(id) ON DELETE SET NULL,
     email TEXT UNIQUE NOT NULL,
     full_name TEXT NOT NULL,
     phone TEXT,
     address TEXT,
     avatar_url TEXT,
     role user_role DEFAULT 'client'::user_role NOT NULL,
-    license_plate TEXT, -- Placas del vehículo (si es chofer)
+    license_plate TEXT,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL
 );
 
--- Agregar el responsable a la sucursal
 ALTER TABLE public.branches
 ADD COLUMN manager_id UUID REFERENCES public.profiles(id) ON DELETE SET NULL;
 
@@ -64,7 +62,7 @@ CREATE TABLE IF NOT EXISTS public.services_catalog (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL
 );
 
--- 3.4. TURNOS DEL PERSONAL MÉDICO, ESTILISTAS Y CHOFERES
+-- 3.4. TURNOS DEL PERSONAL
 CREATE TABLE IF NOT EXISTS public.staff_schedules (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     staff_id UUID REFERENCES public.profiles(id) ON DELETE CASCADE NOT NULL,
@@ -89,8 +87,25 @@ CREATE TABLE IF NOT EXISTS public.schedule_blocks (
 );
 
 -- =========================================================
+-- MARKETING Y PROMOCIONES (NUEVO)
+-- =========================================================
+CREATE TABLE IF NOT EXISTS public.promotional_banners (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    branch_id UUID REFERENCES public.branches(id) ON DELETE CASCADE, -- Null si es para todas
+    title TEXT NOT NULL,
+    description TEXT,
+    image_url TEXT NOT NULL,
+    target_service_category service_type, -- Si el banner promueve un servicio (Ej. Baño)
+    discount_percentage INT DEFAULT 0,
+    is_active BOOLEAN DEFAULT TRUE NOT NULL,
+    start_date DATE DEFAULT CURRENT_DATE NOT NULL,
+    end_date DATE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL
+);
 
--- 4. TABLA DE MASCOTAS (pets)
+-- =========================================================
+
+-- 4. TABLA DE MASCOTAS
 CREATE TABLE IF NOT EXISTS public.pets (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     owner_id UUID REFERENCES public.profiles(id) ON DELETE CASCADE NOT NULL,
@@ -105,7 +120,7 @@ CREATE TABLE IF NOT EXISTS public.pets (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL
 );
 
--- 5. TABLA DE CONSULTAS Y EXPEDIENTE CLÍNICO
+-- 5. TABLA DE CONSULTAS
 CREATE TABLE IF NOT EXISTS public.consultations (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     pet_id UUID REFERENCES public.pets(id) ON DELETE CASCADE NOT NULL,
@@ -141,7 +156,7 @@ CREATE TABLE IF NOT EXISTS public.appointments (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     client_id UUID REFERENCES public.profiles(id) ON DELETE CASCADE NOT NULL,
     pet_id UUID REFERENCES public.pets(id) ON DELETE CASCADE NOT NULL,
-    branch_id UUID REFERENCES public.branches(id) ON DELETE SET NULL, -- Sucursal que atiende
+    branch_id UUID REFERENCES public.branches(id) ON DELETE SET NULL,
     assigned_staff_id UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
     assigned_driver_id UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
     service_id UUID REFERENCES public.services_catalog(id) ON DELETE SET NULL,
@@ -168,7 +183,7 @@ CREATE TABLE IF NOT EXISTS public.tracking_sessions (
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL
 );
 
--- 9. TABLA DE PRODUCTOS (Inventario por sucursal)
+-- 9. TABLA DE PRODUCTOS
 CREATE TABLE IF NOT EXISTS public.products (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     branch_id UUID REFERENCES public.branches(id) ON DELETE CASCADE NOT NULL,
@@ -188,7 +203,7 @@ CREATE TABLE IF NOT EXISTS public.sales (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     branch_id UUID REFERENCES public.branches(id) ON DELETE CASCADE NOT NULL,
     client_id UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
-    staff_id UUID REFERENCES public.profiles(id) ON DELETE SET NULL, -- Quien cobró
+    staff_id UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
     total_amount NUMERIC(10,2) NOT NULL,
     payment_method TEXT DEFAULT 'cash' NOT NULL,
     notes TEXT,
@@ -201,6 +216,10 @@ ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.services_catalog ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.staff_schedules ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.schedule_blocks ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.promotional_banners ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.pets ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.appointments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.tracking_sessions ENABLE ROW LEVEL SECURITY;
+
+-- POLITICAS BASICAS
+CREATE POLICY "Permitir lectura publica de banners" ON public.promotional_banners FOR SELECT USING (true);
