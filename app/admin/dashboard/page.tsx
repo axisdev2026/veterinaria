@@ -24,7 +24,6 @@ import {
 } from 'lucide-react';
 
 export default function AdminDashboard() {
-  // Simulación de "Pedidos de Servicio" estilo Uber Eats
   const [incomingRequests, setIncomingRequests] = useState([
     {
       id: 'req_001',
@@ -33,9 +32,12 @@ export default function AdminDashboard() {
       ownerName: 'Carlos Mendoza',
       ownerPhoto: 'https://randomuser.me/api/portraits/men/32.jpg',
       service: 'Baño de Estética + Vacuna',
-      type: 'home_visit', // Requiere aceptación
+      type: 'home_visit',
+      scheduledDate: 'Mié 29 Jul',
+      scheduledTime: '16:30 - 17:30',
+      assignedVet: 'Dr. Roberto Silva',
       time: 'Justo Ahora',
-      status: 'pending_acceptance', // pending_acceptance -> accepted -> in_transit
+      status: 'pending_acceptance',
       cost: '$650.00',
       petId: '1'
     },
@@ -46,7 +48,10 @@ export default function AdminDashboard() {
       ownerName: 'Laura Gómez',
       ownerPhoto: 'https://randomuser.me/api/portraits/women/44.jpg',
       service: 'Consulta Médica de Revisión',
-      type: 'clinic', // Se auto-agenda
+      type: 'clinic',
+      scheduledDate: 'Jue 30 Jul',
+      scheduledTime: '11:00 - 12:00',
+      assignedVet: 'Dra. Elena Ramos',
       time: 'Hace 5 min',
       status: 'auto_scheduled',
       cost: '$500.00',
@@ -71,7 +76,6 @@ export default function AdminDashboard() {
 
   return (
     <div className="flex flex-col gap-8 pb-10">
-      {/* Welcome Banner */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-3xl font-black text-slate-900 tracking-tight">
@@ -91,7 +95,7 @@ export default function AdminDashboard() {
         </div>
       </div>
 
-      {/* --- UBER EATS STYLE ORDER ALERT SECTION --- */}
+      {/* --- LIVE ALERTS SECTION --- */}
       <div className="flex flex-col gap-4">
         <h2 className="text-xl font-black text-slate-900 flex items-center gap-2">
           <BellRing className="w-5 h-5 text-amber-500 animate-bounce" /> Solicitudes Recientes (Live)
@@ -113,7 +117,6 @@ export default function AdminDashboard() {
                   req.status === 'auto_scheduled' ? 'border-emerald-400' : 'border-slate-200'
                 }`}>
 
-                  {/* Status Header */}
                   <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                     <div className="flex items-center gap-2">
                       {req.type === 'home_visit' ? (
@@ -141,10 +144,8 @@ export default function AdminDashboard() {
                     )}
                   </div>
 
-                  {/* Client & Pet Info */}
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-4">
-                      {/* Pet & Owner Avatars Stacked */}
                       <div className="relative w-14 h-14">
                         <img src={req.petPhoto} alt={req.petName} className="w-12 h-12 rounded-full object-cover border-2 border-white shadow-sm absolute top-0 left-0 z-10" />
                         <img src={req.ownerPhoto} alt={req.ownerName} className="w-8 h-8 rounded-full object-cover border-2 border-white shadow-sm absolute bottom-0 right-0 z-20" />
@@ -164,17 +165,31 @@ export default function AdminDashboard() {
                     </div>
                   </div>
 
-                  {/* Requested Service */}
-                  <div className="bg-slate-50 p-3 rounded-xl border border-slate-100 flex items-center justify-between mt-1">
-                    <span className="font-extrabold text-xs text-slate-800">{req.service}</span>
-                    <Link href={`/admin/pets?petId=${req.petId}`}>
-                      <button className="text-[10px] font-black text-pawsBlue-600 flex items-center gap-1 hover:underline">
-                        <FileText className="w-3 h-3" /> Ver Historial Médico
-                      </button>
-                    </Link>
+                  {/* Scheduling Info */}
+                  <div className="bg-slate-50 p-3 rounded-2xl border border-slate-100 flex flex-col gap-2 mt-1">
+                    <div className="flex items-center justify-between text-xs font-bold">
+                      <div className="flex items-center gap-1.5 text-slate-700">
+                        <Calendar className="w-4 h-4 text-pawsBlue-500" /> {req.scheduledDate}
+                      </div>
+                      <div className="flex items-center gap-1.5 text-slate-700">
+                        <Clock className="w-4 h-4 text-pawsBlue-500" /> {req.scheduledTime}
+                      </div>
+                    </div>
+
+                    <div className="border-t border-slate-200 pt-2 flex items-center justify-between mt-1">
+                      <div className="flex items-center gap-2 text-[10px] font-black uppercase text-slate-400">
+                        <img src={req.ownerPhoto} className="w-5 h-5 rounded-full opacity-50" alt="" />
+                        <span>Vet: {req.assignedVet}</span>
+                      </div>
+
+                      <Link href={`/admin/pets?petId=${req.petId}`}>
+                        <button className="text-[10px] font-black text-pawsBlue-600 flex items-center gap-1 hover:underline">
+                          <FileText className="w-3 h-3" /> Ver Historial
+                        </button>
+                      </Link>
+                    </div>
                   </div>
 
-                  {/* Call to Actions (Uber Eats Style) */}
                   <div className="flex gap-3 pt-2">
                     {req.status === 'pending_acceptance' && (
                       <>
@@ -213,7 +228,6 @@ export default function AdminDashboard() {
         </div>
       </div>
 
-      {/* --- DASHBOARD METRICS --- */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mt-4">
         {metrics.map((m, idx) => {
           const Icon = m.icon;

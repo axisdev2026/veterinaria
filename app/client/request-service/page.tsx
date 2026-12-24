@@ -17,14 +17,16 @@ import {
   ArrowRight,
   ArrowLeft,
   Navigation,
-  Dog
+  Calendar,
+  Clock,
+  UserCircle
 } from 'lucide-react';
 
 function RequestServiceContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
 
-  // Step Control
+  // Step Control (Now 5 steps)
   const [step, setStep] = useState(1);
 
   // Data State
@@ -32,12 +34,17 @@ function RequestServiceContent() {
   const [locationType, setLocationType] = useState<'home' | 'clinic' | null>(null);
   const [selectedServices, setSelectedServices] = useState<string[]>([]);
   const [addMedication, setAddMedication] = useState(false);
+
+  // NEW: Scheduling State
+  const [selectedDate, setSelectedDate] = useState('29');
+  const [selectedTimeSlot, setSelectedTimeSlot] = useState('16:30 - 17:30');
+
   const [confirmed, setConfirmed] = useState(false);
 
   // Mock Pets Data
   const userPets = [
-    { id: '1', name: 'Max', breed: 'Golden Retriever', photoUrl: 'https://images.unsplash.com/photo-1552053831-71594a27632d?auto=format&fit=crop&q=80&w=400', species: 'dog' },
-    { id: '2', name: 'Michi', breed: 'Persa Blanco', photoUrl: 'https://images.unsplash.com/photo-1514888286974-6c03e2ca1dba?auto=format&fit=crop&q=80&w=400', species: 'cat' },
+    { id: '1', name: 'Max', breed: 'Golden Retriever', photoUrl: 'https://images.unsplash.com/photo-1552053831-71594a27632d?auto=format&fit=crop&q=80&w=400', species: 'dog', age: '3 yrs' },
+    { id: '2', name: 'Michi', breed: 'Persa Blanco', photoUrl: 'https://images.unsplash.com/photo-1514888286974-6c03e2ca1dba?auto=format&fit=crop&q=80&w=400', species: 'cat', age: '2 yrs' },
   ];
 
   // Services Catalog
@@ -47,6 +54,26 @@ function RequestServiceContent() {
     { id: 'vaccine', title: 'Vacunación / Desparasitación', desc: 'Aplicación de dosis y firma de carnet', price: 350.0, icon: '💉' },
   ];
 
+  // Mock Calendar Days
+  const calendarDays = [
+    { day: 'Wed', date: '29' },
+    { day: 'Thu', date: '30' },
+    { day: 'Fri', date: '31' },
+    { day: 'Sat', date: '01' },
+    { day: 'Sun', date: '02' },
+    { day: 'Mon', date: '03' },
+  ];
+
+  // Mock Time Slots
+  const timeSlots = [
+    { time: '09:00 - 10:00', label: '2 VETS', status: 'available' },
+    { time: '11:00 - 12:00', label: 'FULL', status: 'full' },
+    { time: '13:30 - 14:30', label: '1 VET', status: 'available' },
+    { time: '16:30 - 17:30', label: 'SELECTED', status: 'selected' },
+    { time: '18:00 - 19:00', label: '2 VETS', status: 'available' },
+    { time: '20:00 - 21:00', label: 'FULL', status: 'full' },
+  ];
+
   // Auto-advance if petId was provided in URL
   useEffect(() => {
     if (searchParams.get('petId') && step === 1) {
@@ -54,7 +81,6 @@ function RequestServiceContent() {
     }
   }, [searchParams]);
 
-  // Calculations
   const toggleService = (serviceId: string) => {
     if (selectedServices.includes(serviceId)) {
       setSelectedServices(selectedServices.filter(id => id !== serviceId));
@@ -74,7 +100,6 @@ function RequestServiceContent() {
 
   const selectedPet = userPets.find(p => p.id === selectedPetId);
 
-  // Animations
   const variants = {
     enter: { x: 20, opacity: 0 },
     center: { x: 0, opacity: 1 },
@@ -90,26 +115,26 @@ function RequestServiceContent() {
           </div>
 
           <div>
-            <h2 className="text-2xl font-black text-slate-900 leading-tight">¡Servicio Confirmado!</h2>
+            <h2 className="text-2xl font-black text-slate-900 leading-tight">¡Servicio Agendado!</h2>
             <p className="text-slate-500 text-sm font-medium mt-2 leading-relaxed">
-              El Dr. Roberto Silva atenderá a <strong>{selectedPet?.name}</strong>. Podrás ver su llegada en el mapa GPS.
+              El Dr. Roberto Silva atenderá a <strong>{selectedPet?.name}</strong> el {selectedDate} a las {selectedTimeSlot}.
             </p>
           </div>
 
           <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100 w-full text-xs text-slate-700 flex flex-col gap-2 text-left font-bold">
             <div className="flex justify-between items-center">
-              <span>Total a pagar:</span>
+              <span>Total a pagar al finalizar:</span>
               <span className="font-black text-pawsBlue-600 text-lg">${totalCost.toFixed(2)}</span>
             </div>
             <div className="flex justify-between">
               <span>Modalidad:</span>
-              <span className="text-emerald-600">{locationType === 'home' ? 'A Domicilio' : 'En Clínica'}</span>
+              <span className="text-emerald-600">{locationType === 'home' ? '🚗 A Domicilio' : '🏥 En Clínica'}</span>
             </div>
           </div>
 
           <Link href="/client/tracking/1" className="w-full mt-2">
             <Button3D variant="blue" fullWidth size="lg" icon={<Navigation className="w-5 h-5" />}>
-              Ver Mapa de Rastreo
+              Ver Estado y Rastreo GPS
             </Button3D>
           </Link>
         </Card3D>
@@ -131,23 +156,24 @@ function RequestServiceContent() {
             </button>
           )}
           <div>
-            <h1 className="text-2xl font-black text-slate-900 tracking-tight">
+            <h1 className="text-xl md:text-2xl font-black text-slate-900 tracking-tight">
               {step === 1 && '¿A quién vamos a atender?'}
               {step === 2 && 'Modalidad de Atención'}
               {step === 3 && 'Selecciona los Servicios'}
-              {step === 4 && 'Resumen de Pago'}
+              {step === 4 && 'Agenda la Visita'}
+              {step === 5 && 'Resumen de Pago'}
             </h1>
-            <p className="text-slate-500 text-xs font-semibold mt-0.5">
-              Paso {step} de 4
+            <p className="text-slate-500 text-[11px] font-black uppercase mt-0.5 tracking-widest">
+              Paso {step} de 5
             </p>
           </div>
         </div>
 
         {/* Progress Bar */}
-        <div className="w-full bg-slate-200 h-1.5 rounded-full overflow-hidden mt-2">
+        <div className="w-full bg-slate-200 h-1.5 rounded-full overflow-hidden mt-1">
           <div
-            className="h-full bg-pawsBlue-500 transition-all duration-300 ease-out"
-            style={{ width: `${(step / 4) * 100}%` }}
+            className="h-full bg-gradient-to-r from-pawsBlue-500 to-skyCyan-500 transition-all duration-300 ease-out"
+            style={{ width: `${(step / 5) * 100}%` }}
           />
         </div>
       </div>
@@ -196,15 +222,6 @@ function RequestServiceContent() {
               })}
             </div>
 
-            <Button3D
-              variant="outline"
-              fullWidth
-              icon={<Dog className="w-4 h-4" />}
-              className="mt-2"
-            >
-              + Registrar Nueva Mascota
-            </Button3D>
-
             <div className="mt-6">
               <Button3D
                 variant="blue"
@@ -215,13 +232,13 @@ function RequestServiceContent() {
                 icon={<ArrowRight className="w-5 h-5" />}
                 className={!selectedPetId ? 'opacity-50 cursor-not-allowed' : ''}
               >
-                Continuar
+                Siguiente
               </Button3D>
             </div>
           </motion.div>
         )}
 
-        {/* STEP 2: Location (Domicilio vs Clinica) */}
+        {/* STEP 2: Location */}
         {step === 2 && (
           <motion.div
             key="step2"
@@ -241,12 +258,12 @@ function RequestServiceContent() {
                     : 'bg-white border-slate-100 hover:border-pawsBlue-200 shadow-sm'
                 }`}
               >
-                <div className="w-14 h-14 rounded-2xl bg-white flex items-center justify-center text-3xl shadow-sm">
+                <div className="w-14 h-14 rounded-2xl bg-white flex items-center justify-center text-3xl shadow-sm border border-slate-100">
                   🚗
                 </div>
                 <div>
                   <span className="block text-sm font-black text-slate-900">A Domicilio</span>
-                  <span className="text-[10px] text-pawsBlue-600 font-bold mt-1 block leading-tight">Rastreo GPS en vivo del médico</span>
+                  <span className="text-[10px] text-pawsBlue-600 font-bold mt-1 block leading-tight">Rastreo GPS en vivo</span>
                 </div>
               </button>
 
@@ -258,25 +275,15 @@ function RequestServiceContent() {
                     : 'bg-white border-slate-100 hover:border-pawsBlue-200 shadow-sm'
                 }`}
               >
-                <div className="w-14 h-14 rounded-2xl bg-white flex items-center justify-center text-3xl shadow-sm">
+                <div className="w-14 h-14 rounded-2xl bg-white flex items-center justify-center text-3xl shadow-sm border border-slate-100">
                   🏥
                 </div>
                 <div>
                   <span className="block text-sm font-black text-slate-900">En Clínica</span>
-                  <span className="text-[10px] text-slate-500 font-bold mt-1 block leading-tight">Sin costo de traslado extra</span>
+                  <span className="text-[10px] text-slate-500 font-bold mt-1 block leading-tight">Sin costo extra</span>
                 </div>
               </button>
             </div>
-
-            {locationType === 'home' && (
-              <Card3D className="bg-white border border-slate-100 p-5 rounded-3xl shadow-sm">
-                <Input3D
-                  label="Dirección de la Visita"
-                  icon={<MapPin className="w-5 h-5 text-slate-400" />}
-                  defaultValue="Av. Insurgentes Sur #1204, Col. Del Valle"
-                />
-              </Card3D>
-            )}
 
             <div className="mt-2">
               <Button3D
@@ -288,7 +295,7 @@ function RequestServiceContent() {
                 icon={<ArrowRight className="w-5 h-5" />}
                 className={!locationType ? 'opacity-50 cursor-not-allowed' : ''}
               >
-                Continuar
+                Siguiente
               </Button3D>
             </div>
           </motion.div>
@@ -306,8 +313,6 @@ function RequestServiceContent() {
             className="flex flex-col gap-6"
           >
             <div className="flex flex-col gap-3">
-              <span className="text-xs font-bold text-slate-500">Puedes elegir más de un servicio a la vez:</span>
-
               {servicesCatalog.map((svc) => {
                 const isSelected = selectedServices.includes(svc.id);
                 return (
@@ -317,7 +322,7 @@ function RequestServiceContent() {
                     className={`p-4 rounded-[24px] border-2 flex items-center justify-between transition-all text-left ${
                       isSelected
                         ? 'bg-pawsBlue-50 border-pawsBlue-500 shadow-sm'
-                        : 'bg-white border-slate-100 shadow-sm'
+                        : 'bg-white border-slate-100 shadow-sm hover:border-pawsBlue-200'
                     }`}
                   >
                     <div className="flex items-center gap-4">
@@ -360,13 +365,13 @@ function RequestServiceContent() {
                 icon={<ArrowRight className="w-5 h-5" />}
                 className={selectedServices.length === 0 ? 'opacity-50 cursor-not-allowed' : ''}
               >
-                Revisar Pedido
+                Elegir Horario
               </Button3D>
             </div>
           </motion.div>
         )}
 
-        {/* STEP 4: Checkout Summary */}
+        {/* STEP 4: Scheduling (Envato Style Calendar & Time Slots) */}
         {step === 4 && (
           <motion.div
             key="step4"
@@ -377,14 +382,124 @@ function RequestServiceContent() {
             transition={{ duration: 0.2 }}
             className="flex flex-col gap-6"
           >
+            {/* Calendar Days */}
+            <div className="flex flex-col gap-3">
+              <div className="flex items-center justify-between">
+                <h3 className="font-black text-lg text-slate-900 flex items-center gap-2">
+                  <Calendar className="w-5 h-5 text-pawsBlue-500" /> Julio 2026
+                </h3>
+                <div className="flex gap-2">
+                  <button className="w-7 h-7 rounded-full border border-slate-200 flex items-center justify-center text-slate-400 hover:bg-slate-50">&lt;</button>
+                  <button className="w-7 h-7 rounded-full border border-slate-200 flex items-center justify-center text-slate-400 hover:bg-slate-50">&gt;</button>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
+                {calendarDays.map((d) => (
+                  <button
+                    key={d.date}
+                    onClick={() => setSelectedDate(d.date)}
+                    className={`flex flex-col items-center justify-center w-14 h-[72px] rounded-full border-2 transition-all shrink-0 ${
+                      selectedDate === d.date
+                        ? 'bg-slate-900 border-slate-900 text-white shadow-md'
+                        : 'bg-white border-slate-100 text-slate-500 hover:border-slate-300'
+                    }`}
+                  >
+                    <span className="text-[10px] font-black uppercase mb-1">{d.day}</span>
+                    <span className="text-lg font-black">{d.date}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Time Windows */}
+            <div className="flex flex-col gap-3">
+              <h3 className="font-black text-sm text-slate-900 uppercase tracking-wide">Ventana de Llegada</h3>
+              <div className="grid grid-cols-2 gap-3">
+                {timeSlots.map((ts, idx) => {
+                  const isSelected = selectedTimeSlot === ts.time;
+                  const isFull = ts.status === 'full';
+                  return (
+                    <button
+                      key={idx}
+                      disabled={isFull}
+                      onClick={() => setSelectedTimeSlot(ts.time)}
+                      className={`flex flex-col items-center justify-center p-3 rounded-2xl border-2 transition-all ${
+                        isFull ? 'bg-slate-50 border-slate-100 text-slate-400 cursor-not-allowed opacity-60' :
+                        isSelected ? 'bg-slate-900 border-slate-900 text-white shadow-md' :
+                        'bg-white border-slate-100 text-slate-600 hover:border-slate-300'
+                      }`}
+                    >
+                      <span className="font-black text-sm">{ts.time}</span>
+                      <span className={`text-[9px] font-black uppercase mt-1 ${isFull ? 'text-slate-400' : isSelected ? 'text-slate-300' : 'text-slate-400'}`}>
+                        {isSelected ? 'SELECCIONADO' : ts.label}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Assigned Vet Widget */}
+            <Card3D className="bg-white border border-slate-100 p-4 rounded-3xl shadow-sm flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <img src="https://randomuser.me/api/portraits/men/32.jpg" alt="Vet" className="w-10 h-10 rounded-full object-cover border border-slate-200" />
+                <div>
+                  <span className="text-[9px] font-black text-slate-400 uppercase block">Veterinario Asignado</span>
+                  <span className="text-sm font-black text-slate-900 block">Dr. Roberto Silva</span>
+                </div>
+              </div>
+              <button className="px-3 py-1.5 rounded-full border border-slate-200 text-[10px] font-black text-slate-600 hover:bg-slate-50">
+                Cambiar
+              </button>
+            </Card3D>
+
+            <div className="mt-2">
+              <Button3D
+                variant="blue"
+                fullWidth
+                size="lg"
+                onClick={() => setStep(5)}
+                icon={<ArrowRight className="w-5 h-5" />}
+              >
+                Revisar Resumen
+              </Button3D>
+            </div>
+          </motion.div>
+        )}
+
+        {/* STEP 5: Checkout Summary */}
+        {step === 5 && (
+          <motion.div
+            key="step5"
+            variants={variants}
+            initial="enter"
+            animate="center"
+            exit="exit"
+            transition={{ duration: 0.2 }}
+            className="flex flex-col gap-6"
+          >
             <Card3D className="bg-white border border-slate-100 p-6 rounded-[32px] shadow-clean-card flex flex-col gap-5">
 
-              {/* Pet Info Recap */}
-              <div className="flex items-center gap-3 border-b border-slate-100 pb-4">
-                <img src={selectedPet?.photoUrl} alt={selectedPet?.name} className="w-12 h-12 rounded-full object-cover border border-slate-200" />
-                <div>
-                  <h3 className="font-black text-slate-900 text-base">Atención para {selectedPet?.name}</h3>
-                  <Badge3D variant="slate" className="mt-1">{locationType === 'home' ? '🚗 A Domicilio' : '🏥 En Consultorio'}</Badge3D>
+              {/* Pet Info & Time Recap */}
+              <div className="flex flex-col gap-3 border-b border-slate-100 pb-4">
+                <div className="flex items-center gap-3">
+                  <img src={selectedPet?.photoUrl} alt={selectedPet?.name} className="w-12 h-12 rounded-full object-cover border border-slate-200" />
+                  <div>
+                    <h3 className="font-black text-slate-900 text-base">{selectedPet?.name} <span className="text-slate-400 text-xs">({selectedPet?.age})</span></h3>
+                    <div className="flex items-center gap-2 mt-1">
+                      <Badge3D variant="slate">{locationType === 'home' ? '🚗 Domicilio' : '🏥 Clínica'}</Badge3D>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="bg-slate-50 p-3 rounded-xl flex items-center justify-between border border-slate-100 mt-1">
+                  <div className="flex items-center gap-2 text-xs font-bold text-slate-700">
+                    <Calendar className="w-4 h-4 text-pawsBlue-500" /> Mié {selectedDate} Julio
+                  </div>
+                  <div className="flex items-center gap-2 text-xs font-bold text-slate-700">
+                    <Clock className="w-4 h-4 text-pawsBlue-500" /> {selectedTimeSlot}
+                  </div>
                 </div>
               </div>
 
@@ -409,7 +524,7 @@ function RequestServiceContent() {
 
                 {addMedication && (
                   <div className="flex justify-between items-center text-pawsBlue-600">
-                    <span>💊 Medicamento extra</span>
+                    <span>💊 Adicional: Simparica</span>
                     <span className="font-black">+$180.00</span>
                   </div>
                 )}
@@ -417,16 +532,11 @@ function RequestServiceContent() {
 
               {/* Total */}
               <div className="border-t border-slate-200 pt-4 mt-2 flex items-center justify-between">
-                <span className="font-black text-slate-900 text-sm">Total a pagar:</span>
+                <span className="font-black text-slate-900 text-sm">Total final:</span>
                 <span className="font-black text-pawsBlue-600 text-3xl tracking-tight flex items-center gap-1">
                   <DollarSign className="w-6 h-6 text-pawsBlue-500" />
                   {totalCost.toFixed(2)}
                 </span>
-              </div>
-
-              <div className="bg-emerald-50 p-3 rounded-xl text-[10px] text-emerald-700 font-bold flex items-center gap-2 border border-emerald-100 mt-2">
-                <ShieldCheck className="w-4 h-4 shrink-0" />
-                <span>Paga directamente al veterinario al terminar (Efectivo / Tarjeta).</span>
               </div>
             </Card3D>
 
@@ -437,7 +547,7 @@ function RequestServiceContent() {
               icon={<Sparkles className="w-5 h-5" />}
               onClick={() => setConfirmed(true)}
             >
-              Confirmar y Agendar
+              Confirmar Reserva
             </Button3D>
           </motion.div>
         )}
