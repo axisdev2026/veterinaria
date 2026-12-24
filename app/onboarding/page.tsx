@@ -6,6 +6,7 @@ import { Card3D } from '@/components/ui/Card3D';
 import { Button3D } from '@/components/ui/Button3D';
 import { Input3D } from '@/components/ui/Input3D';
 import { Badge3D } from '@/components/ui/Badge3D';
+import { MapPinPicker, MapPinLocation } from '@/components/ui/MapPinPicker';
 import {
   User,
   Phone,
@@ -28,6 +29,7 @@ export default function OnboardingPage() {
   const [ownerName, setOwnerName] = useState('');
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
+  const [userGpsLocation, setUserGpsLocation] = useState<MapPinLocation | null>(null);
 
   // Step 2: Pet Info State
   const [petName, setPetName] = useState('');
@@ -101,6 +103,17 @@ export default function OnboardingPage() {
                 placeholder="Calle, Número, Colonia, Ciudad"
                 value={address}
                 onChange={(e) => setAddress(e.target.value)}
+              />
+
+              {/* MAP PIN PICKER & GPS DETECTOR */}
+              <MapPinPicker
+                label="Fija tu Ubicación con GPS / Mapa"
+                initialAddress={address || 'Av. Insurgentes Sur #1204, CDMX'}
+                onLocationSelect={(loc) => {
+                  setUserGpsLocation(loc);
+                  if (!address) setAddress(loc.address);
+                }}
+                height="h-56"
               />
 
               <Button3D

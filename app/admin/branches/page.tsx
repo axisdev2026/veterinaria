@@ -5,6 +5,7 @@ import { Card3D } from '@/components/ui/Card3D';
 import { Button3D } from '@/components/ui/Button3D';
 import { Badge3D } from '@/components/ui/Badge3D';
 import { Input3D } from '@/components/ui/Input3D';
+import { MapPinPicker, MapPinLocation } from '@/components/ui/MapPinPicker';
 import {
   Building2,
   MapPin,
@@ -19,7 +20,8 @@ import {
   X,
   Mail,
   Lock,
-  ShieldCheck
+  ShieldCheck,
+  Compass
 } from 'lucide-react';
 
 interface StaffMember {
@@ -34,9 +36,31 @@ interface StaffMember {
   vehicle?: string;
 }
 
+interface Branch {
+  id: string;
+  name: string;
+  address: string;
+  phone: string;
+  manager: string;
+  status: string;
+  lat: number;
+  lng: number;
+}
+
 export default function AdminBranchesPage() {
   const [activeBranch, setActiveBranch] = useState('1');
   const [showNewStaffModal, setShowNewStaffModal] = useState(false);
+  const [showNewBranchModal, setShowNewBranchModal] = useState(false);
+
+  // Form State para Nueva Sucursal
+  const [branchName, setBranchName] = useState('');
+  const [branchPhone, setBranchPhone] = useState('');
+  const [branchManager, setBranchManager] = useState('');
+  const [branchLocation, setBranchLocation] = useState<MapPinLocation>({
+    lat: 19.3824,
+    lng: -99.1762,
+    address: 'Av. Insurgentes Sur #1204, Del Valle, CDMX'
+  });
 
   // Form State para Nuevo Empleado / Chofer
   const [fullName, setFullName] = useState('');
@@ -47,23 +71,27 @@ export default function AdminBranchesPage() {
   const [licensePlate, setLicensePlate] = useState('');
   const [selectedBranchId, setSelectedBranchId] = useState('1');
 
-  // MOCK DATA: Sucursales
-  const [branches, setBranches] = useState([
+  // MOCK DATA: Sucursales con GPS
+  const [branches, setBranches] = useState<Branch[]>([
     {
       id: '1',
       name: 'Sucursal Centro',
-      address: 'Av. Insurgentes Sur #1204',
+      address: 'Av. Insurgentes Sur #1204, Del Valle',
       phone: '+52 55 1234 5678',
       manager: 'Dr. Roberto Silva',
-      status: 'Operativa'
+      status: 'Operativa',
+      lat: 19.3824,
+      lng: -99.1762
     },
     {
       id: '2',
       name: 'Sucursal Norte',
-      address: 'Plaza Satélite, Local 45',
+      address: 'Plaza Satélite, Local 45, Naucalpan',
       phone: '+52 55 9876 5432',
       manager: 'Dra. Elena Ramos',
-      status: 'Operativa'
+      status: 'Operativa',
+      lat: 19.5101,
+      lng: -99.2341
     }
   ]);
 
@@ -75,6 +103,31 @@ export default function AdminBranchesPage() {
     { id: 's4', branchId: '1', name: 'Karla Díaz', role: 'Estilista Canina', type: 'groomer', status: 'En turno', email: 'karla@vetcare.com' },
     { id: 's5', branchId: '2', name: 'Pedro Gutiérrez', role: 'Chofer / Unidad 2', type: 'driver', plates: 'MY-4422', vehicle: 'Chevrolet Aveo', status: 'En base', email: 'pedro@vetcare.com' },
   ]);
+
+  const handleRegisterBranch = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!branchName) return;
+
+    const newBranch: Branch = {
+      id: `${Date.now()}`,
+      name: branchName,
+      address: branchLocation.address,
+      phone: branchPhone || '+52 55 0000 0000',
+      manager: branchManager || 'Por Asignar',
+      status: 'Operativa',
+      lat: branchLocation.lat,
+      lng: branchLocation.lng
+    };
+
+    setBranches([...branches, newBranch]);
+    setActiveBranch(newBranch.id);
+    setShowNewBranchModal(false);
+
+    // Reset Form
+    setBranchName('');
+    setBranchPhone('');
+    setBranchManager('');
+  };
 
   const handleRegisterStaff = (e: React.FormEvent) => {
     e.preventDefault();
@@ -112,7 +165,7 @@ export default function AdminBranchesPage() {
   };
 
   const currentBranchStaff = staffList.filter(s => s.branchId === activeBranch);
-  const activeBranchName = branches.find(b => b.id === activeBranch)?.name || 'Sucursal';
+  const activeBranchData = branches.find(b => b.id === activeBranch) || branches[0];
 
   return (
     <div className="flex flex-col gap-8 pb-10 font-sans relative">
@@ -124,20 +177,20 @@ export default function AdminBranchesPage() {
             <Building2 className="w-8 h-8 text-pawsBlue-600" /> Sucursales y Personal
           </h1>
           <p className="text-slate-500 font-bold text-sm mt-1">
-            Administra ubicaciones, gerentes, médicos y da de alta choferes con vehículos.
+            Administra ubicaciones GPS, gerentes, médicos y da de alta choferes con vehículos.
           </p>
         </div>
 
-        <Button3D variant="blue" icon={<Plus className="w-4 h-4" />}>
-          Agregar Sucursal
+        <Button3D variant="blue" icon={<Plus className="w-4 h-4" />} onClick={() => setShowNewBranchModal(true)}>
+          Agregar Sucursal (GPS)
         </Button3D>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
 
-        {/* LEFT COL: Lista de Sucursales */}
+        {/* LEFT COL: Lista de Sucursales & Mapa Base */}
         <div className="flex flex-col gap-4">
-          <h2 className="text-lg font-black text-slate-900">Mis Sucursales</h2>
+          <h2 className="text-lg font-black text-slate-900">Mis Sucursales ({branches.length})</h2>
 
           <div className="flex flex-col gap-3">
             {branches.map(branch => (
@@ -158,8 +211,8 @@ export default function AdminBranchesPage() {
                 </div>
 
                 <div className="flex flex-col gap-1.5 text-xs font-bold text-slate-500">
-                  <span className="flex items-center gap-1.5"><MapPin className="w-3.5 h-3.5" /> {branch.address}</span>
-                  <span className="flex items-center gap-1.5"><Phone className="w-3.5 h-3.5" /> {branch.phone}</span>
+                  <span className="flex items-center gap-1.5"><MapPin className="w-3.5 h-3.5 text-rose-500" /> {branch.address}</span>
+                  <span className="flex items-center gap-1.5"><Phone className="w-3.5 h-3.5 text-slate-400" /> {branch.phone}</span>
                 </div>
 
                 <div className="mt-1 pt-3 border-t border-slate-200 flex items-center justify-between text-xs">
@@ -167,19 +220,30 @@ export default function AdminBranchesPage() {
                     <User className="w-3.5 h-3.5" /> Gerente: {branch.manager}
                   </span>
                   <Badge3D variant={activeBranch === branch.id ? 'blue' : 'slate'} className="text-[9px] px-2 py-0">
-                    {branch.status}
+                    GPS Fix
                   </Badge3D>
                 </div>
               </button>
             ))}
           </div>
+
+          {/* Tarjeta de Posicion GPS de la Sucursal Seleccionada */}
+          <Card3D className="bg-white border border-slate-100 p-4 rounded-3xl shadow-sm flex flex-col gap-3">
+            <span className="text-xs font-black text-slate-800 uppercase flex items-center gap-1.5">
+              <Compass className="w-4 h-4 text-pawsBlue-600" /> Base GPS de {activeBranchData.name}
+            </span>
+            <div className="bg-slate-50 p-3 rounded-2xl border border-slate-200 flex flex-col gap-1 text-xs font-bold text-slate-700">
+              <span className="text-slate-900 truncate">{activeBranchData.address}</span>
+              <span className="text-[10px] font-mono text-slate-500">Coordenadas: {activeBranchData.lat.toFixed(4)}, {activeBranchData.lng.toFixed(4)}</span>
+            </div>
+          </Card3D>
         </div>
 
         {/* RIGHT COL: Personal de la sucursal seleccionada */}
         <div className="lg:col-span-2 flex flex-col gap-4">
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-black text-slate-900 flex items-center gap-2">
-              <Users className="w-5 h-5 text-emerald-600" /> Personal de {activeBranchName} ({currentBranchStaff.length})
+              <Users className="w-5 h-5 text-emerald-600" /> Personal de {activeBranchData.name} ({currentBranchStaff.length})
             </h2>
             <Button3D
               variant="outline"
@@ -249,6 +313,71 @@ export default function AdminBranchesPage() {
 
       </div>
 
+      {/* MODAL: Dar de Alta Nueva Sucursal con Mapa GPS */}
+      {showNewBranchModal && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white rounded-[32px] border-2 border-slate-100 shadow-2xl max-w-xl w-full p-6 flex flex-col gap-5 my-8">
+
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div>
+                <h3 className="text-xl font-black text-slate-900 flex items-center gap-2">
+                  <Building2 className="w-5 h-5 text-pawsBlue-600" /> Registrar Nueva Sucursal (GPS)
+                </h3>
+                <p className="text-xs text-slate-500 font-bold mt-0.5">Define la ubicación base de despacho para calcular los tiempos a domicilio.</p>
+              </div>
+              <button
+                onClick={() => setShowNewBranchModal(false)}
+                className="w-9 h-9 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center hover:bg-slate-200"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleRegisterBranch} className="flex flex-col gap-4">
+              <Input3D
+                label="Nombre de la Sucursal"
+                placeholder="Ej. Sucursal Sur / Coyoacán"
+                value={branchName}
+                onChange={(e) => setBranchName(e.target.value)}
+                required
+              />
+
+              <div className="grid grid-cols-2 gap-3">
+                <Input3D
+                  label="Teléfono de Contacto"
+                  placeholder="+52 55 1122 3344"
+                  value={branchPhone}
+                  onChange={(e) => setBranchPhone(e.target.value)}
+                />
+                <Input3D
+                  label="Gerente de Sucursal"
+                  placeholder="Ej. Dr. Carlos Ruiz"
+                  value={branchManager}
+                  onChange={(e) => setBranchManager(e.target.value)}
+                />
+              </div>
+
+              {/* SELECTOR DE MAPA GPS */}
+              <MapPinPicker
+                label="Ubicación Exacta de la Sucursal en Mapa"
+                initialAddress="Av. Insurgentes Sur #1204, Ciudad de México"
+                onLocationSelect={(loc) => setBranchLocation(loc)}
+                height="h-60"
+              />
+
+              <div className="mt-2 flex gap-3">
+                <Button3D type="button" variant="ghost" fullWidth onClick={() => setShowNewBranchModal(false)}>
+                  Cancelar
+                </Button3D>
+                <Button3D type="submit" variant="blue" fullWidth icon={<ShieldCheck className="w-4 h-4" />}>
+                  Guardar Sucursal
+                </Button3D>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       {/* MODAL: Dar de Alta Empleado / Chofer */}
       {showNewStaffModal && (
         <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
@@ -257,7 +386,7 @@ export default function AdminBranchesPage() {
             <div className="flex items-center justify-between border-b border-slate-100 pb-4">
               <div>
                 <h3 className="text-xl font-black text-slate-900">Dar de Alta Personal</h3>
-                <p className="text-xs text-slate-500 font-bold mt-0.5">Registra médicos, choferes o gerentes para {activeBranchName}.</p>
+                <p className="text-xs text-slate-500 font-bold mt-0.5">Registra médicos, choferes o gerentes para {activeBranchData.name}.</p>
               </div>
               <button
                 onClick={() => setShowNewStaffModal(false)}

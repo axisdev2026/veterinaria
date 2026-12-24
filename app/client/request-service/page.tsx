@@ -8,6 +8,7 @@ import { Card3D } from '@/components/ui/Card3D';
 import { Button3D } from '@/components/ui/Button3D';
 import { Badge3D } from '@/components/ui/Badge3D';
 import { Input3D } from '@/components/ui/Input3D';
+import { MapPinPicker, MapPinLocation } from '@/components/ui/MapPinPicker';
 import {
   MapPin,
   CheckCircle2,
@@ -19,7 +20,8 @@ import {
   Navigation,
   Calendar,
   Clock,
-  UserCircle
+  UserCircle,
+  Compass
 } from 'lucide-react';
 
 function RequestServiceContent() {
@@ -34,6 +36,27 @@ function RequestServiceContent() {
   const [locationType, setLocationType] = useState<'home' | 'clinic' | null>(null);
   const [selectedServices, setSelectedServices] = useState<string[]>([]);
   const [addMedication, setAddMedication] = useState(false);
+
+  // GPS Location & Real-time ETA State
+  const [userLocation, setUserLocation] = useState<MapPinLocation>({
+    lat: 19.3824,
+    lng: -99.1762,
+    address: 'Av. Insurgentes Sur #1204, CDMX'
+  });
+
+  const branchLat = 19.3824;
+  const branchLng = -99.1762;
+
+  // Real-time calculation of distance (km) and estimated arrival time (ETA in mins)
+  const distanceKm = Math.max(
+    1.2,
+    Math.sqrt(
+      Math.pow((userLocation.lat - branchLat) * 111, 2) +
+      Math.pow((userLocation.lng - branchLng) * 111, 2)
+    )
+  );
+  const etaMinutesMin = Math.round(distanceKm * 2.8 + 6);
+  const etaMinutesMax = etaMinutesMin + 7;
 
   // NEW: Scheduling State
   const [selectedDate, setSelectedDate] = useState('29');
@@ -305,6 +328,35 @@ function RequestServiceContent() {
               </button>
             </div>
 
+            {/* MAPA Y CÁLCULO DE TIEMPO ESTIMADO (ETA) AL ELEGIR A DOMICILIO */}
+            {locationType === 'home' && (
+              <div className="flex flex-col gap-4 animate-in fade-in duration-200">
+                <Card3D className="bg-emerald-50/70 border border-emerald-200 p-4 rounded-3xl shadow-sm flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-2xl bg-emerald-600 text-white flex items-center justify-center font-black shadow-sm shrink-0">
+                      <Navigation className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <span className="text-[10px] font-black uppercase text-emerald-800 tracking-wide block">Tiempo Estimado de Llegada (ETA)</span>
+                      <span className="text-sm font-black text-slate-900 block">
+                        🚗 {etaMinutesMin} - {etaMinutesMax} min <span className="text-slate-500 font-bold text-xs">({distanceKm.toFixed(1)} km de Sucursal Centro)</span>
+                      </span>
+                    </div>
+                  </div>
+                  <Badge3D variant="green" className="text-[9px]">Calculado</Badge3D>
+                </Card3D>
+
+                <MapPinPicker
+                  label="Confirma tu Ubicación Exacta para el Chofer"
+                  initialAddress={userLocation.address}
+                  initialLat={userLocation.lat}
+                  initialLng={userLocation.lng}
+                  onLocationSelect={(loc) => setUserLocation(loc)}
+                  height="h-64"
+                />
+              </div>
+            )}
+
             <div className="mt-2">
               <Button3D
                 variant="blue"
@@ -536,6 +588,18 @@ function RequestServiceContent() {
                     <Clock className="w-4 h-4 text-pawsBlue-500" /> {selectedTimeSlot}
                   </div>
                 </div>
+
+                {locationType === 'home' && (
+                  <div className="bg-emerald-50 p-3 rounded-xl border border-emerald-100 text-xs font-bold text-slate-700 flex flex-col gap-1">
+                    <div className="flex justify-between items-center text-emerald-800">
+                      <span>Llegada Estimada (ETA):</span>
+                      <span className="font-black">🚗 {etaMinutesMin} - {etaMinutesMax} min</span>
+                    </div>
+                    <div className="text-[10px] text-slate-500 font-semibold truncate">
+                      Ubicación: {userLocation.address} ({distanceKm.toFixed(1)} km)
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Cost Breakdown */}
