@@ -8,7 +8,8 @@ import { Card3D } from '@/components/ui/Card3D';
 import { Button3D } from '@/components/ui/Button3D';
 import { Badge3D } from '@/components/ui/Badge3D';
 import { Input3D } from '@/components/ui/Input3D';
-import { MapPinPicker, MapPinLocation } from '@/components/ui/MapPinPicker';
+import { GoogleMapsProvider } from '@/lib/GoogleMapsContext';
+import BuscadorDireccionMaps, { DireccionCompleta } from '@/components/mapa/BuscadorDireccionMaps';
 import {
   MapPin,
   CheckCircle2,
@@ -38,21 +39,23 @@ function RequestServiceContent() {
   const [addMedication, setAddMedication] = useState(false);
 
   // GPS Location & Real-time ETA State
-  const [userLocation, setUserLocation] = useState<MapPinLocation>({
+  const [userLocation, setUserLocation] = useState<DireccionCompleta>({
     lat: 19.3824,
     lng: -99.1762,
-    address: 'Av. Insurgentes Sur #1204, CDMX'
+    formatted_address: 'Av. Insurgentes Sur #1204, Del Valle, CDMX'
   });
 
   const branchLat = 19.3824;
   const branchLng = -99.1762;
 
   // Real-time calculation of distance (km) and estimated arrival time (ETA in mins)
+  const userLatVal = userLocation.lat || 19.3824;
+  const userLngVal = userLocation.lng || -99.1762;
   const distanceKm = Math.max(
     1.2,
     Math.sqrt(
-      Math.pow((userLocation.lat - branchLat) * 111, 2) +
-      Math.pow((userLocation.lng - branchLng) * 111, 2)
+      Math.pow((userLatVal - branchLat) * 111, 2) +
+      Math.pow((userLngVal - branchLng) * 111, 2)
     )
   );
   const etaMinutesMin = Math.round(distanceKm * 2.8 + 6);
@@ -346,13 +349,11 @@ function RequestServiceContent() {
                   <Badge3D variant="green" className="text-[9px]">Calculado</Badge3D>
                 </Card3D>
 
-                <MapPinPicker
-                  label="Confirma tu Ubicación Exacta para el Chofer"
-                  initialAddress={userLocation.address}
-                  initialLat={userLocation.lat}
-                  initialLng={userLocation.lng}
-                  onLocationSelect={(loc) => setUserLocation(loc)}
-                  height="h-64"
+                <BuscadorDireccionMaps
+                  label="Confirma tu Ubicación con Google Maps & Places (Estilo Boxee)"
+                  centroInicial={{ lat: userLatVal, lng: userLngVal }}
+                  onChange={(datos) => setUserLocation(datos)}
+                  alturaMapa={260}
                 />
               </div>
             )}
@@ -596,7 +597,7 @@ function RequestServiceContent() {
                       <span className="font-black">🚗 {etaMinutesMin} - {etaMinutesMax} min</span>
                     </div>
                     <div className="text-[10px] text-slate-500 font-semibold truncate">
-                      Ubicación: {userLocation.address} ({distanceKm.toFixed(1)} km)
+                      Ubicación: {userLocation.formatted_address || 'Av. Insurgentes Sur #1204, CDMX'} ({distanceKm.toFixed(1)} km)
                     </div>
                   </div>
                 )}
@@ -712,8 +713,10 @@ function RequestServiceContent() {
 
 export default function ClientRequestServicePage() {
   return (
-    <Suspense fallback={<div className="p-6 text-center text-slate-500 font-bold">Cargando...</div>}>
-      <RequestServiceContent />
-    </Suspense>
+    <GoogleMapsProvider>
+      <Suspense fallback={<div className="p-6 text-center text-slate-500 font-bold">Cargando mapa de Google...</div>}>
+        <RequestServiceContent />
+      </Suspense>
+    </GoogleMapsProvider>
   );
 }

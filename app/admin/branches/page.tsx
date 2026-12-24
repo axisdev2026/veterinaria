@@ -5,7 +5,8 @@ import { Card3D } from '@/components/ui/Card3D';
 import { Button3D } from '@/components/ui/Button3D';
 import { Badge3D } from '@/components/ui/Badge3D';
 import { Input3D } from '@/components/ui/Input3D';
-import { MapPinPicker, MapPinLocation } from '@/components/ui/MapPinPicker';
+import { GoogleMapsProvider } from '@/lib/GoogleMapsContext';
+import BuscadorDireccionMaps, { DireccionCompleta } from '@/components/mapa/BuscadorDireccionMaps';
 import {
   Building2,
   MapPin,
@@ -47,7 +48,7 @@ interface Branch {
   lng: number;
 }
 
-export default function AdminBranchesPage() {
+function AdminBranchesContent() {
   const [activeBranch, setActiveBranch] = useState('1');
   const [showNewStaffModal, setShowNewStaffModal] = useState(false);
   const [showNewBranchModal, setShowNewBranchModal] = useState(false);
@@ -56,10 +57,10 @@ export default function AdminBranchesPage() {
   const [branchName, setBranchName] = useState('');
   const [branchPhone, setBranchPhone] = useState('');
   const [branchManager, setBranchManager] = useState('');
-  const [branchLocation, setBranchLocation] = useState<MapPinLocation>({
+  const [branchLocation, setBranchLocation] = useState<DireccionCompleta>({
     lat: 19.3824,
     lng: -99.1762,
-    address: 'Av. Insurgentes Sur #1204, Del Valle, CDMX'
+    formatted_address: 'Av. Insurgentes Sur #1204, Del Valle, CDMX'
   });
 
   // Form State para Nuevo Empleado / Chofer
@@ -111,12 +112,12 @@ export default function AdminBranchesPage() {
     const newBranch: Branch = {
       id: `${Date.now()}`,
       name: branchName,
-      address: branchLocation.address,
+      address: branchLocation.formatted_address || 'Dirección registrada',
       phone: branchPhone || '+52 55 0000 0000',
       manager: branchManager || 'Por Asignar',
       status: 'Operativa',
-      lat: branchLocation.lat,
-      lng: branchLocation.lng
+      lat: branchLocation.lat || 19.3824,
+      lng: branchLocation.lng || -99.1762
     };
 
     setBranches([...branches, newBranch]);
@@ -357,12 +358,12 @@ export default function AdminBranchesPage() {
                 />
               </div>
 
-              {/* SELECTOR DE MAPA GPS */}
-              <MapPinPicker
-                label="Ubicación Exacta de la Sucursal en Mapa"
-                initialAddress="Av. Insurgentes Sur #1204, Ciudad de México"
-                onLocationSelect={(loc) => setBranchLocation(loc)}
-                height="h-60"
+              {/* SELECTOR DE MAPA GOOGLE PLACES & GEOLOCALIZACION (ESTILO BOXEE SILVER UBER) */}
+              <BuscadorDireccionMaps
+                label="Ubicación Exacta de la Sucursal en Mapa (Google Maps & Places)"
+                centroInicial={{ lat: 19.3824, lng: -99.1762 }}
+                onChange={(loc) => setBranchLocation(loc)}
+                alturaMapa={240}
               />
 
               <div className="mt-2 flex gap-3">
@@ -510,5 +511,13 @@ export default function AdminBranchesPage() {
       )}
 
     </div>
+  );
+}
+
+export default function AdminBranchesPage() {
+  return (
+    <GoogleMapsProvider>
+      <AdminBranchesContent />
+    </GoogleMapsProvider>
   );
 }

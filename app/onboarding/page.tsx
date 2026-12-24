@@ -6,7 +6,8 @@ import { Card3D } from '@/components/ui/Card3D';
 import { Button3D } from '@/components/ui/Button3D';
 import { Input3D } from '@/components/ui/Input3D';
 import { Badge3D } from '@/components/ui/Badge3D';
-import { MapPinPicker, MapPinLocation } from '@/components/ui/MapPinPicker';
+import { GoogleMapsProvider } from '@/lib/GoogleMapsContext';
+import BuscadorDireccionMaps, { DireccionCompleta } from '@/components/mapa/BuscadorDireccionMaps';
 import {
   User,
   Phone,
@@ -21,7 +22,7 @@ import {
   Sparkles
 } from 'lucide-react';
 
-export default function OnboardingPage() {
+function OnboardingContent() {
   const router = useRouter();
   const [step, setStep] = useState<1 | 2>(1);
 
@@ -29,7 +30,7 @@ export default function OnboardingPage() {
   const [ownerName, setOwnerName] = useState('');
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
-  const [userGpsLocation, setUserGpsLocation] = useState<MapPinLocation | null>(null);
+  const [userGpsLocation, setUserGpsLocation] = useState<DireccionCompleta | null>(null);
 
   // Step 2: Pet Info State
   const [petName, setPetName] = useState('');
@@ -105,15 +106,16 @@ export default function OnboardingPage() {
                 onChange={(e) => setAddress(e.target.value)}
               />
 
-              {/* MAP PIN PICKER & GPS DETECTOR */}
-              <MapPinPicker
-                label="Fija tu Ubicación con GPS / Mapa"
-                initialAddress={address || 'Av. Insurgentes Sur #1204, CDMX'}
-                onLocationSelect={(loc) => {
-                  setUserGpsLocation(loc);
-                  if (!address) setAddress(loc.address);
+              {/* MAPA GOOGLE PLACES & GEOLOCALIZACION (ESTILO BOXEE) */}
+              <BuscadorDireccionMaps
+                label="Busca tu dirección o fija tu PIN en el mapa"
+                onChange={(datos) => {
+                  setUserGpsLocation(datos);
+                  if (datos.formatted_address) {
+                    setAddress(datos.formatted_address);
+                  }
                 }}
-                height="h-56"
+                alturaMapa={220}
               />
 
               <Button3D
@@ -253,5 +255,13 @@ export default function OnboardingPage() {
         )}
       </div>
     </div>
+  );
+}
+
+export default function OnboardingPage() {
+  return (
+    <GoogleMapsProvider>
+      <OnboardingContent />
+    </GoogleMapsProvider>
   );
 }
