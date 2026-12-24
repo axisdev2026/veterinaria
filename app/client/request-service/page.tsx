@@ -9,6 +9,7 @@ import { Button3D } from '@/components/ui/Button3D';
 import { Badge3D } from '@/components/ui/Badge3D';
 import { Input3D } from '@/components/ui/Input3D';
 import { GoogleMapsProvider } from '@/lib/GoogleMapsContext';
+import { BranchesProvider, useBranches } from '@/lib/BranchesContext';
 import BuscadorDireccionMaps, { DireccionCompleta } from '@/components/mapa/BuscadorDireccionMaps';
 import {
   MapPin,
@@ -38,15 +39,17 @@ function RequestServiceContent() {
   const [selectedServices, setSelectedServices] = useState<string[]>([]);
   const [addMedication, setAddMedication] = useState(false);
 
-  // GPS Location & Real-time ETA State
+  // GPS Location & Real-time ETA State (Conectado a Sucursal Activa Persistente)
+  const { activeBranch } = useBranches();
+  const branchLat = activeBranch.lat;
+  const branchLng = activeBranch.lng;
+  const branchName = activeBranch.name;
+
   const [userLocation, setUserLocation] = useState<DireccionCompleta>({
     lat: 19.3824,
     lng: -99.1762,
     formatted_address: 'Av. Insurgentes Sur #1204, Del Valle, CDMX'
   });
-
-  const branchLat = 19.3824;
-  const branchLng = -99.1762;
 
   // Real-time calculation of distance (km) and estimated arrival time (ETA in mins)
   const userLatVal = userLocation.lat || 19.3824;
@@ -342,7 +345,7 @@ function RequestServiceContent() {
                     <div>
                       <span className="text-[10px] font-black uppercase text-emerald-800 tracking-wide block">Tiempo Estimado de Llegada (ETA)</span>
                       <span className="text-sm font-black text-slate-900 block">
-                        🚗 {etaMinutesMin} - {etaMinutesMax} min <span className="text-slate-500 font-bold text-xs">({distanceKm.toFixed(1)} km de Sucursal Centro)</span>
+                        🚗 {etaMinutesMin} - {etaMinutesMax} min <span className="text-slate-500 font-bold text-xs">({distanceKm.toFixed(1)} km de {branchName})</span>
                       </span>
                     </div>
                   </div>
@@ -723,10 +726,12 @@ function RequestServiceContent() {
 
 export default function ClientRequestServicePage() {
   return (
-    <GoogleMapsProvider>
-      <Suspense fallback={<div className="p-6 text-center text-slate-500 font-bold">Cargando mapa de Google...</div>}>
-        <RequestServiceContent />
-      </Suspense>
-    </GoogleMapsProvider>
+    <BranchesProvider>
+      <GoogleMapsProvider>
+        <Suspense fallback={<div className="p-6 text-center text-slate-500 font-bold">Cargando mapa de Google...</div>}>
+          <RequestServiceContent />
+        </Suspense>
+      </GoogleMapsProvider>
+    </BranchesProvider>
   );
 }

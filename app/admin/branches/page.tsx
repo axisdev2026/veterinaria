@@ -6,6 +6,7 @@ import { Button3D } from '@/components/ui/Button3D';
 import { Badge3D } from '@/components/ui/Badge3D';
 import { Input3D } from '@/components/ui/Input3D';
 import { GoogleMapsProvider } from '@/lib/GoogleMapsContext';
+import { BranchesProvider, useBranches, Branch } from '@/lib/BranchesContext';
 import BuscadorDireccionMaps, { DireccionCompleta } from '@/components/mapa/BuscadorDireccionMaps';
 import {
   Building2,
@@ -43,17 +44,6 @@ interface StaffMember {
   vehicle?: string;
 }
 
-interface Branch {
-  id: string;
-  name: string;
-  address: string;
-  phone: string;
-  manager: string;
-  status: string;
-  lat: number;
-  lng: number;
-}
-
 const PRESET_AVATARS = [
   { label: 'Dr. Roberto', url: 'https://randomuser.me/api/portraits/men/32.jpg' },
   { label: 'Dra. Ana', url: 'https://randomuser.me/api/portraits/women/44.jpg' },
@@ -64,8 +54,6 @@ const PRESET_AVATARS = [
 ];
 
 function AdminBranchesContent() {
-  const [activeBranch, setActiveBranch] = useState('1');
-
   // Modal Control States
   const [showNewStaffModal, setShowNewStaffModal] = useState(false);
   const [showEditStaffModal, setShowEditStaffModal] = useState(false);
@@ -97,29 +85,15 @@ function AdminBranchesContent() {
   const [licensePlate, setLicensePlate] = useState('');
   const [selectedBranchId, setSelectedBranchId] = useState('1');
 
-  // MOCK DATA: Sucursales con GPS
-  const [branches, setBranches] = useState<Branch[]>([
-    {
-      id: '1',
-      name: 'Sucursal Centro',
-      address: 'Av. Insurgentes Sur #1204, Del Valle',
-      phone: '+52 55 1234 5678',
-      manager: 'Dr. Roberto Silva',
-      status: 'Operativa',
-      lat: 19.3824,
-      lng: -99.1762
-    },
-    {
-      id: '2',
-      name: 'Sucursal Norte',
-      address: 'Plaza Satélite, Local 45, Naucalpan',
-      phone: '+52 55 9876 5432',
-      manager: 'Dra. Elena Ramos',
-      status: 'Operativa',
-      lat: 19.5101,
-      lng: -99.2341
-    }
-  ]);
+  // Centralized Store de Sucursales y GPS (Persistente en localStorage)
+  const {
+    branches,
+    activeBranchId: activeBranch,
+    setActiveBranchId: setActiveBranch,
+    addBranch,
+    updateBranch,
+    deleteBranch
+  } = useBranches();
 
   // MOCK DATA: Personal de las Sucursales con Fotos Sincronizadas
   const [staffList, setStaffList] = useState<StaffMember[]>([
@@ -130,13 +104,12 @@ function AdminBranchesContent() {
     { id: 's5', branchId: '2', name: 'Pedro Gutiérrez', role: 'Chofer / Unidad 2', type: 'driver', plates: 'MY-4422', vehicle: 'Chevrolet Aveo', status: 'En base', email: 'pedro@vetcare.com', photoUrl: 'https://randomuser.me/api/portraits/men/22.jpg' },
   ]);
 
-  // Handlers para SUCURSALES (CRUD)
+  // Handlers para SUCURSALES (CRUD Persistente)
   const handleRegisterBranch = (e: React.FormEvent) => {
     e.preventDefault();
     if (!branchName) return;
 
-    const newBranch: Branch = {
-      id: `${Date.now()}`,
+    addBranch({
       name: branchName,
       address: branchLocation.formatted_address || 'Dirección registrada',
       phone: branchPhone || '+52 55 0000 0000',
@@ -144,10 +117,8 @@ function AdminBranchesContent() {
       status: 'Operativa',
       lat: branchLocation.lat || 19.3824,
       lng: branchLocation.lng || -99.1762
-    };
+    });
 
-    setBranches([...branches, newBranch]);
-    setActiveBranch(newBranch.id);
     setShowNewBranchModal(false);
     resetBranchForm();
   };
@@ -169,15 +140,14 @@ function AdminBranchesContent() {
     e.preventDefault();
     if (!selectedBranch) return;
 
-    setBranches(branches.map(b => b.id === selectedBranch.id ? {
-      ...b,
+    updateBranch(selectedBranch.id, {
       name: branchName,
       phone: branchPhone,
       manager: branchManager,
-      address: branchLocation.formatted_address || b.address,
-      lat: branchLocation.lat || b.lat,
-      lng: branchLocation.lng || b.lng,
-    } : b));
+      address: branchLocation.formatted_address || selectedBranch.address,
+      lat: branchLocation.lat || selectedBranch.lat,
+      lng: branchLocation.lng || selectedBranch.lng,
+    });
 
     setShowEditBranchModal(false);
     resetBranchForm();
@@ -185,11 +155,7 @@ function AdminBranchesContent() {
 
   const handleDeleteBranch = () => {
     if (!selectedBranch) return;
-    setBranches(branches.filter(b => b.id !== selectedBranch.id));
-    if (activeBranch === selectedBranch.id) {
-      const remaining = branches.filter(b => b.id !== selectedBranch.id);
-      if (remaining.length > 0) setActiveBranch(remaining[0].id);
-    }
+    deleteBranch(selectedBranch.id);
     setShowDeleteBranchModal(false);
     setSelectedBranch(null);
   };
@@ -706,8 +672,10 @@ function AdminBranchesContent() {
 
 export default function AdminBranchesPage() {
   return (
-    <GoogleMapsProvider>
-      <AdminBranchesContent />
-    </GoogleMapsProvider>
+    <BranchesProvider>
+      <GoogleMapsProvider>
+        <AdminBranchesContent />
+      </GoogleMapsProvider>
+    </BranchesProvider>
   );
 }

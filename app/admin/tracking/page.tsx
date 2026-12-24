@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Badge3D } from '@/components/ui/Badge3D';
 import { Button3D } from '@/components/ui/Button3D';
 import { GoogleMapsProvider } from '@/lib/GoogleMapsContext';
+import { BranchesProvider, useBranches } from '@/lib/BranchesContext';
 import MapaBase from '@/components/mapa/MapaBase';
 import { Marker, Polyline } from '@react-google-maps/api';
 import {
@@ -26,7 +27,12 @@ import {
   BellRing
 } from 'lucide-react';
 
-export default function AdminFleetTrackingPage() {
+function AdminFleetTrackingContent() {
+  const { activeBranch } = useBranches();
+  const baseLat = activeBranch.lat;
+  const baseLng = activeBranch.lng;
+  const baseName = activeBranch.name;
+
   const [progressUnit1, setProgressUnit1] = useState(30);
   const [driverAlertToast, setDriverAlertToast] = useState<string | null>(null);
 
@@ -143,8 +149,7 @@ export default function AdminFleetTrackingPage() {
   };
 
   return (
-    <GoogleMapsProvider>
-      <div className="relative w-full h-[calc(100vh)] lg:h-screen bg-[#E2E8F0] overflow-hidden font-sans flex flex-col lg:flex-row">
+    <div className="relative w-full h-[calc(100vh)] lg:h-screen bg-[#E2E8F0] overflow-hidden font-sans flex flex-col lg:flex-row">
 
         {/* NOTIFICACION EN VIVO AL CHOFER (TOAST ALERT) */}
         {driverAlertToast && (
@@ -294,10 +299,10 @@ export default function AdminFleetTrackingPage() {
             className="w-full h-full rounded-none"
             style={{ borderRadius: 0, height: '100%' }}
           >
-            {/* MARCADOR BASE CLINICA */}
+            {/* MARCADOR BASE CLINICA (Sincronizado con Sucursal Activa Persistente) */}
             <Marker
-              position={{ lat: 19.3824, lng: -99.1762 }}
-              title="Base Sucursal Centro"
+              position={{ lat: baseLat, lng: baseLng }}
+              title={`Base ${baseName}`}
             />
 
             {/* MARCADOR DESTINO CLIENTE MAX */}
@@ -392,6 +397,15 @@ export default function AdminFleetTrackingPage() {
         )}
 
       </div>
-    </GoogleMapsProvider>
+  );
+}
+
+export default function AdminFleetTrackingPage() {
+  return (
+    <BranchesProvider>
+      <GoogleMapsProvider>
+        <AdminFleetTrackingContent />
+      </GoogleMapsProvider>
+    </BranchesProvider>
   );
 }
