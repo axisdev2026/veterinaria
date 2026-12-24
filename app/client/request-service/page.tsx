@@ -38,6 +38,7 @@ function RequestServiceContent() {
   // NEW: Scheduling State
   const [selectedDate, setSelectedDate] = useState('29');
   const [selectedTimeSlot, setSelectedTimeSlot] = useState('16:30 - 17:30');
+  const [paymentMethod, setPaymentMethod] = useState<'cash' | 'card' | 'online'>('cash');
 
   const [confirmed, setConfirmed] = useState(false);
 
@@ -96,7 +97,10 @@ function RequestServiceContent() {
 
   const homeServiceFee = locationType === 'home' ? 150.0 : 0.0;
   const medicationCost = addMedication ? 180.0 : 0.0;
-  const totalCost = servicesTotal + homeServiceFee + medicationCost;
+  const subtotal = servicesTotal + homeServiceFee + medicationCost;
+  const taxRate = 0.16; // 16% IVA México
+  const taxAmount = subtotal * taxRate;
+  const totalCost = subtotal + taxAmount;
 
   const selectedPet = userPets.find(p => p.id === selectedPetId);
 
@@ -123,12 +127,28 @@ function RequestServiceContent() {
 
           <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100 w-full text-xs text-slate-700 flex flex-col gap-2 text-left font-bold">
             <div className="flex justify-between items-center">
-              <span>Total a pagar al finalizar:</span>
+              <span>Subtotal:</span>
+              <span className="font-bold text-slate-800">${subtotal.toFixed(2)}</span>
+            </div>
+            <div className="flex justify-between items-center text-slate-500">
+              <span>IVA (16%):</span>
+              <span className="font-bold text-slate-700">${taxAmount.toFixed(2)}</span>
+            </div>
+            <div className="flex justify-between items-center border-t border-slate-200 pt-2 mt-1">
+              <span>Total final:</span>
               <span className="font-black text-pawsBlue-600 text-lg">${totalCost.toFixed(2)}</span>
             </div>
-            <div className="flex justify-between">
+            <div className="flex justify-between items-center pt-2 border-t border-slate-200">
               <span>Modalidad:</span>
               <span className="text-emerald-600">{locationType === 'home' ? '🚗 A Domicilio' : '🏥 En Clínica'}</span>
+            </div>
+            <div className="flex justify-between items-center">
+              <span>Método de Pago:</span>
+              <span className="text-pawsBlue-700 font-extrabold">
+                {paymentMethod === 'cash' && '💵 Efectivo al recibir'}
+                {paymentMethod === 'card' && '💳 Terminal al recibir'}
+                {paymentMethod === 'online' && '⚡ Pago en Línea'}
+              </span>
             </div>
           </div>
 
@@ -440,19 +460,34 @@ function RequestServiceContent() {
               </div>
             </div>
 
-            {/* Assigned Vet Widget */}
-            <Card3D className="bg-white border border-slate-100 p-4 rounded-3xl shadow-sm flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <img src="https://randomuser.me/api/portraits/men/32.jpg" alt="Vet" className="w-10 h-10 rounded-full object-cover border border-slate-200" />
-                <div>
-                  <span className="text-[9px] font-black text-slate-400 uppercase block">Veterinario Asignado</span>
-                  <span className="text-sm font-black text-slate-900 block">Dr. Roberto Silva</span>
+            {/* Assigned Vet & Driver Widget */}
+            <div className="flex flex-col gap-3">
+              <Card3D className="bg-white border border-slate-100 p-4 rounded-3xl shadow-sm flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <img src="https://randomuser.me/api/portraits/men/32.jpg" alt="Vet" className="w-10 h-10 rounded-full object-cover border border-slate-200" />
+                  <div>
+                    <span className="text-[9px] font-black text-slate-400 uppercase block">Médico Asignado</span>
+                    <span className="text-sm font-black text-slate-900 block">Dr. Roberto Silva</span>
+                  </div>
                 </div>
-              </div>
-              <button className="px-3 py-1.5 rounded-full border border-slate-200 text-[10px] font-black text-slate-600 hover:bg-slate-50">
-                Cambiar
-              </button>
-            </Card3D>
+                <button className="px-3 py-1.5 rounded-full border border-slate-200 text-[10px] font-black text-slate-600 hover:bg-slate-50">
+                  Cambiar
+                </button>
+              </Card3D>
+
+              {locationType === 'home' && (
+                <Card3D className="bg-amber-50/60 border border-amber-200/60 p-4 rounded-3xl shadow-sm flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <img src="https://randomuser.me/api/portraits/men/44.jpg" alt="Chofer" className="w-10 h-10 rounded-full object-cover border border-amber-300" />
+                    <div>
+                      <span className="text-[9px] font-black text-amber-600 uppercase block">Unidad Móvil Sucursal</span>
+                      <span className="text-sm font-black text-slate-900 block">Mario López <span className="text-xs text-slate-500 font-bold">(Unidad 1 - JX-1920)</span></span>
+                    </div>
+                  </div>
+                  <Badge3D variant="amber" className="text-[9px]">Verificado</Badge3D>
+                </Card3D>
+              )}
+            </div>
 
             <div className="mt-2">
               <Button3D
@@ -504,7 +539,7 @@ function RequestServiceContent() {
               </div>
 
               {/* Cost Breakdown */}
-              <div className="flex flex-col gap-3 text-xs font-bold text-slate-600">
+              <div className="flex flex-col gap-2.5 text-xs font-bold text-slate-600">
                 {selectedServices.map(id => {
                   const s = servicesCatalog.find(x => x.id === id);
                   return (
@@ -528,15 +563,70 @@ function RequestServiceContent() {
                     <span className="font-black">+$180.00</span>
                   </div>
                 )}
+
+                <div className="border-t border-slate-100 pt-2 mt-1 flex justify-between items-center text-slate-500">
+                  <span>Subtotal neto:</span>
+                  <span className="font-extrabold text-slate-700">${subtotal.toFixed(2)}</span>
+                </div>
+
+                <div className="flex justify-between items-center text-slate-500">
+                  <span className="flex items-center gap-1">IVA (16%) <span className="text-[9px] bg-slate-100 text-slate-500 px-1 py-0.5 rounded font-black">LIVA Art. 1</span></span>
+                  <span className="font-extrabold text-slate-700">${taxAmount.toFixed(2)}</span>
+                </div>
               </div>
 
               {/* Total */}
-              <div className="border-t border-slate-200 pt-4 mt-2 flex items-center justify-between">
-                <span className="font-black text-slate-900 text-sm">Total final:</span>
+              <div className="border-t border-slate-200 pt-4 mt-1 flex items-center justify-between">
+                <div>
+                  <span className="font-black text-slate-900 text-sm block">Total a pagar:</span>
+                  <span className="text-[10px] text-slate-400 font-bold block">Impuestos incluidos</span>
+                </div>
                 <span className="font-black text-pawsBlue-600 text-3xl tracking-tight flex items-center gap-1">
                   <DollarSign className="w-6 h-6 text-pawsBlue-500" />
                   {totalCost.toFixed(2)}
                 </span>
+              </div>
+
+              {/* Payment Method Selector */}
+              <div className="border-t border-slate-100 pt-4 flex flex-col gap-3">
+                <span className="text-xs font-black text-slate-900 uppercase tracking-wide">Selecciona Método de Pago</span>
+                <div className="grid grid-cols-3 gap-2">
+                  <button
+                    onClick={() => setPaymentMethod('cash')}
+                    className={`p-3 rounded-2xl border-2 flex flex-col items-center gap-1.5 transition-all text-center ${
+                      paymentMethod === 'cash'
+                        ? 'bg-emerald-50 border-emerald-500 text-emerald-700 shadow-sm'
+                        : 'bg-white border-slate-100 text-slate-500 hover:border-slate-200'
+                    }`}
+                  >
+                    <span className="text-xl">💵</span>
+                    <span className="text-[10px] font-black leading-tight">Efectivo al recibir</span>
+                  </button>
+
+                  <button
+                    onClick={() => setPaymentMethod('card')}
+                    className={`p-3 rounded-2xl border-2 flex flex-col items-center gap-1.5 transition-all text-center ${
+                      paymentMethod === 'card'
+                        ? 'bg-pawsBlue-50 border-pawsBlue-500 text-pawsBlue-700 shadow-sm'
+                        : 'bg-white border-slate-100 text-slate-500 hover:border-slate-200'
+                    }`}
+                  >
+                    <span className="text-xl">💳</span>
+                    <span className="text-[10px] font-black leading-tight">Terminal al recibir</span>
+                  </button>
+
+                  <button
+                    onClick={() => setPaymentMethod('online')}
+                    className={`p-3 rounded-2xl border-2 flex flex-col items-center gap-1.5 transition-all text-center ${
+                      paymentMethod === 'online'
+                        ? 'bg-amber-50 border-amber-500 text-amber-700 shadow-sm'
+                        : 'bg-white border-slate-100 text-slate-500 hover:border-slate-200'
+                    }`}
+                  >
+                    <span className="text-xl">⚡</span>
+                    <span className="text-[10px] font-black leading-tight">Pago en Línea</span>
+                  </button>
+                </div>
               </div>
             </Card3D>
 

@@ -7,7 +7,7 @@ import { twMerge } from 'tailwind-merge';
 
 export interface Button3DProps extends Omit<HTMLMotionProps<'button'>, 'children'> {
   children: React.ReactNode;
-  variant?: 'blue' | 'dark' | 'outline' | 'ghost';
+  variant?: 'blue' | 'dark' | 'outline' | 'ghost' | 'brand' | 'amber' | 'green' | 'rose' | 'purple' | 'rappi';
   size?: 'sm' | 'md' | 'lg';
   icon?: React.ReactNode;
   fullWidth?: boolean;
@@ -27,6 +27,12 @@ export const Button3D: React.FC<Button3DProps> = ({
     dark: 'bg-slate-900 text-white shadow-md border-b-4 border-slate-950 hover:bg-slate-800',
     outline: 'bg-white text-pawsBlue-700 border-2 border-pawsBlue-100 shadow-sm hover:bg-pawsBlue-50 border-b-4 border-pawsBlue-200',
     ghost: 'bg-pawsBlue-50 text-pawsBlue-700 hover:bg-pawsBlue-100 font-bold',
+    brand: 'bg-gradient-to-r from-pawsBlue-600 to-skyCyan-600 text-white shadow-btn-paws border-b-4 border-pawsBlue-900 hover:brightness-105',
+    amber: 'bg-amber-500 text-white shadow-md border-b-4 border-amber-700 hover:bg-amber-600',
+    green: 'bg-emerald-600 text-white shadow-md border-b-4 border-emerald-800 hover:bg-emerald-700',
+    rose: 'bg-rose-600 text-white shadow-md border-b-4 border-rose-800 hover:bg-rose-700',
+    purple: 'bg-purple-600 text-white shadow-md border-b-4 border-purple-800 hover:bg-purple-700',
+    rappi: 'bg-gradient-to-r from-orange-500 to-red-500 text-white shadow-md border-b-4 border-red-700 hover:brightness-105',
   };
 
   const sizeStyles = {

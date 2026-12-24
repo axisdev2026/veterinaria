@@ -8,12 +8,16 @@ import { twMerge } from 'tailwind-merge';
 export interface Card3DProps extends Omit<HTMLMotionProps<'div'>, 'children'> {
   children: React.ReactNode;
   interactive?: boolean;
+  depth?: 'sm' | 'md' | 'lg';
+  glass?: boolean;
   className?: string;
 }
 
 export const Card3D: React.FC<Card3DProps> = ({
   children,
   interactive = true,
+  depth,
+  glass,
   className,
   ...props
 }) => {

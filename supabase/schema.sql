@@ -35,6 +35,7 @@ CREATE TABLE IF NOT EXISTS public.profiles (
     address TEXT,
     avatar_url TEXT,
     role user_role DEFAULT 'client'::user_role NOT NULL,
+    vehicle_model TEXT,
     license_plate TEXT,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL
@@ -57,6 +58,8 @@ CREATE TABLE IF NOT EXISTS public.services_catalog (
     duration_minutes INT DEFAULT 30 NOT NULL,
     required_role user_role DEFAULT 'vet'::user_role NOT NULL,
     base_price NUMERIC(10,2) DEFAULT 0.00 NOT NULL,
+    has_tax BOOLEAN DEFAULT TRUE NOT NULL,
+    tax_rate NUMERIC(5,2) DEFAULT 16.00 NOT NULL,
     is_active BOOLEAN DEFAULT TRUE NOT NULL,
     icon TEXT,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL
@@ -166,8 +169,11 @@ CREATE TABLE IF NOT EXISTS public.appointments (
     scheduled_start_time TIME NOT NULL,
     scheduled_end_time TIME NOT NULL,
     status appointment_status DEFAULT 'pending'::appointment_status NOT NULL,
+    subtotal NUMERIC(10,2) DEFAULT 0.00 NOT NULL,
+    tax_amount NUMERIC(10,2) DEFAULT 0.00 NOT NULL,
     estimated_cost NUMERIC(10,2) DEFAULT 0.00 NOT NULL,
     final_cost NUMERIC(10,2),
+    payment_method TEXT DEFAULT 'cash' NOT NULL,
     notes TEXT,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL
 );
@@ -192,6 +198,8 @@ CREATE TABLE IF NOT EXISTS public.products (
     category TEXT NOT NULL,
     price NUMERIC(10,2) NOT NULL,
     cost_price NUMERIC(10,2),
+    has_tax BOOLEAN DEFAULT TRUE NOT NULL,
+    tax_rate NUMERIC(5,2) DEFAULT 16.00 NOT NULL,
     stock INT DEFAULT 0 NOT NULL,
     image_url TEXT,
     is_active BOOLEAN DEFAULT TRUE NOT NULL,
@@ -205,6 +213,8 @@ CREATE TABLE IF NOT EXISTS public.sales (
     client_id UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
     staff_id UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
     total_amount NUMERIC(10,2) NOT NULL,
+    subtotal NUMERIC(10,2) DEFAULT 0.00 NOT NULL,
+    tax_amount NUMERIC(10,2) DEFAULT 0.00 NOT NULL,
     payment_method TEXT DEFAULT 'cash' NOT NULL,
     notes TEXT,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL

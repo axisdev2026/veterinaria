@@ -22,7 +22,23 @@ import {
 } from 'lucide-react';
 
 export default function AdminDashboard() {
-  const [incomingRequests, setIncomingRequests] = useState([
+  const [incomingRequests, setIncomingRequests] = useState<{
+    id: string;
+    petName: string;
+    petPhoto: string;
+    ownerName: string;
+    ownerPhoto: string;
+    service: string;
+    type: string;
+    scheduledDate: string;
+    scheduledTime: string;
+    assignedVet: string;
+    assignedDriver: string | null;
+    time: string;
+    status: string;
+    cost: string;
+    petId: string;
+  }[]>([
     {
       id: 'req_001',
       petName: 'Max',
