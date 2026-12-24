@@ -19,27 +19,30 @@ import {
   ChevronRight,
   ArrowLeft,
   Building2,
-  Users
+  Map
 } from 'lucide-react';
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
+  // Ocultar márgenes y padding en la pantalla de tracking para vista de mapa completo
+  const isFleetTrackingScreen = pathname === '/admin/tracking';
+
   const navItems = [
-    { name: 'Dashboard', href: '/admin/dashboard', icon: LayoutDashboard },
-    { name: 'Sucursales & Personal', href: '/admin/branches', icon: Building2 }, // NUEVO MODULO
-    { name: 'Expedientes & Mascotas', href: '/admin/pets', icon: Dog },
+    { name: 'Dashboard Central', href: '/admin/dashboard', icon: LayoutDashboard },
+    { name: 'Sucursales & Personal', href: '/admin/branches', icon: Building2 },
+    { name: 'Expedientes Clínicos', href: '/admin/pets', icon: Dog },
     { name: 'Agenda de Citas', href: '/admin/appointments', icon: Calendar },
+    { name: 'Rastreo Flotilla (GPS)', href: '/admin/tracking', icon: Map },
     { name: 'Ventas & Gastos', href: '/admin/finances', icon: DollarSign },
-    { name: 'WhatsApp & Bot IA', href: '/admin/whatsapp', icon: MessageSquare },
-    { name: 'Rastreo GPS Visitas', href: '/admin/tracking', icon: Navigation },
+    { name: 'WhatsApp Bot (IA)', href: '/admin/whatsapp', icon: MessageSquare },
   ];
 
   return (
-    <div className="min-h-screen bg-[#F8F9FC] flex flex-col md:flex-row text-slate-900 font-sans">
+    <div className="min-h-screen bg-[#F8F9FC] flex flex-col md:flex-row text-slate-900 font-sans overflow-hidden">
       {/* Mobile Top Header */}
-      <div className="md:hidden bg-white text-slate-900 p-4 flex items-center justify-between sticky top-0 z-40 border-b border-slate-200 shadow-sm">
+      <div className="md:hidden bg-white text-slate-900 p-4 flex items-center justify-between sticky top-0 z-50 border-b border-slate-200 shadow-sm">
         <div className="flex items-center gap-2.5">
           <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-vetGreen-500 to-vetGreen-600 flex items-center justify-center text-white shadow-sm">
             <Stethoscope className="w-5 h-5" />
@@ -56,7 +59,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
       {/* Sidebar Desktop & Mobile Drawer */}
       <aside
-        className={`fixed md:static inset-y-0 left-0 z-50 w-72 bg-white text-slate-900 p-6 flex flex-col justify-between border-r border-slate-200/80 transition-transform duration-300 md:translate-x-0 ${
+        className={`fixed md:static inset-y-0 left-0 z-[60] w-72 bg-white text-slate-900 p-6 flex flex-col justify-between border-r border-slate-200/80 transition-transform duration-300 md:translate-x-0 ${
           mobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
@@ -124,8 +127,12 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       </aside>
 
       {/* Main Dashboard Canvas */}
-      <main className="flex-1 min-w-0 bg-[#F8F9FC] p-4 md:p-8 overflow-y-auto">
-        <div className="max-w-7xl mx-auto">{children}</div>
+      <main className={`flex-1 min-w-0 bg-[#F8F9FC] overflow-y-auto ${isFleetTrackingScreen ? 'p-0' : 'p-4 md:p-8'}`}>
+        {isFleetTrackingScreen ? (
+           <div className="w-full h-full">{children}</div>
+        ) : (
+           <div className="max-w-7xl mx-auto">{children}</div>
+        )}
       </main>
     </div>
   );
