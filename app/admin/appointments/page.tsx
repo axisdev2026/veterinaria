@@ -13,7 +13,8 @@ import {
   CheckCircle2,
   Plus,
   User,
-  FileText
+  FileText,
+  Stethoscope
 } from 'lucide-react';
 
 export default function AdminAppointmentsPage() {
@@ -40,11 +41,11 @@ export default function AdminAppointmentsPage() {
       petPhoto: 'https://images.unsplash.com/photo-1514888286974-6c03e2ca1dba?auto=format&fit=crop&q=80&w=400',
       ownerName: 'Laura Gómez',
       phone: '+52 55 9876 5432',
-      service: 'Consulta de Especialidad',
+      service: 'Consulta de Especialidad en Clínica',
       type: 'clinic',
-      address: 'En Consultorio Principal',
-      time: '11:15 AM',
-      status: 'confirmed',
+      address: 'Sucursal Centro (Recepcion)',
+      time: '11:15 AM (Check-In hace 2m)',
+      status: 'arrived_at_clinic',
       cost: '$450.00',
       petId: '2'
     }
@@ -57,15 +58,15 @@ export default function AdminAppointmentsPage() {
   });
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-8 pb-10 font-sans">
       {/* Title */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-3xl font-black text-slate-900 tracking-tight flex items-center gap-2">
-            <CalendarIcon className="w-8 h-8 text-pawsBlue-600" /> Agenda General
+            <CalendarIcon className="w-8 h-8 text-pawsBlue-600" /> Agenda General & Citas
           </h1>
           <p className="text-slate-500 font-medium text-sm mt-1">
-            Programación diaria y estado de los servicios (Clínica & Domicilio).
+            Programación diaria, notificaciones de llegada a recepción (Check-In) y visitas a domicilio.
           </p>
         </div>
 
@@ -82,7 +83,7 @@ export default function AdminAppointmentsPage() {
             filterType === 'all' ? 'bg-slate-900 text-white shadow-md' : 'text-slate-600 hover:bg-slate-100'
           }`}
         >
-          Todas
+          Todas las Citas
         </button>
         <button
           onClick={() => setFilterType('clinic')}
@@ -90,7 +91,7 @@ export default function AdminAppointmentsPage() {
             filterType === 'clinic' ? 'bg-pawsBlue-500 text-white shadow-btn-paws' : 'text-slate-600 hover:bg-slate-100'
           }`}
         >
-          🏥 En Consultorio
+          🏥 En Consultorio ({appointmentsList.filter(a => a.type === 'clinic').length})
         </button>
         <button
           onClick={() => setFilterType('home')}
@@ -98,7 +99,7 @@ export default function AdminAppointmentsPage() {
             filterType === 'home' ? 'bg-sky-500 text-white shadow-md' : 'text-slate-600 hover:bg-slate-100'
           }`}
         >
-          🚗 Visitas a Domicilio
+          🚗 Visitas a Domicilio ({appointmentsList.filter(a => a.type === 'home_visit').length})
         </button>
       </div>
 
@@ -116,6 +117,11 @@ export default function AdminAppointmentsPage() {
                   <Badge3D variant={app.type === 'home_visit' ? 'amber' : 'green'}>
                     {app.type === 'home_visit' ? 'Visita a Domicilio' : 'Consultorio'}
                   </Badge3D>
+                  {app.status === 'arrived_at_clinic' && (
+                    <Badge3D variant="green" className="animate-bounce">
+                      🚨 En Recepción (Check-In)
+                    </Badge3D>
+                  )}
                 </div>
 
                 <p className="text-sm font-extrabold text-pawsBlue-700 mt-1">{app.service}</p>
@@ -143,11 +149,19 @@ export default function AdminAppointmentsPage() {
               </div>
 
               <div className="flex items-center gap-2">
-                <Link href={`/admin/pets?petId=${app.petId}`}>
-                  <Button3D variant="outline" size="sm" icon={<FileText className="w-4 h-4" />}>
-                    Historial
-                  </Button3D>
-                </Link>
+                {app.status === 'arrived_at_clinic' ? (
+                  <Link href={`/admin/pets?petId=${app.petId}`}>
+                    <Button3D variant="green" size="sm" icon={<Stethoscope className="w-4 h-4" />}>
+                      🩺 Iniciar Atención
+                    </Button3D>
+                  </Link>
+                ) : (
+                  <Link href={`/admin/pets?petId=${app.petId}`}>
+                    <Button3D variant="outline" size="sm" icon={<FileText className="w-4 h-4" />}>
+                      Expediente
+                    </Button3D>
+                  </Link>
+                )}
                 {app.type === 'home_visit' && (
                   <Link href="/admin/tracking">
                     <Button3D variant="blue" size="sm" icon={<Navigation className="w-4 h-4" />}>

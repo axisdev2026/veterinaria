@@ -64,10 +64,21 @@ function RequestServiceContent() {
   const etaMinutesMin = Math.round(distanceKm * 2.8 + 6);
   const etaMinutesMax = etaMinutesMin + 7;
 
-  // NEW: Scheduling State
+  // NEW: Scheduling & Vet Preference State
   const [selectedDate, setSelectedDate] = useState('29');
   const [selectedTimeSlot, setSelectedTimeSlot] = useState('16:30 - 17:30');
   const [paymentMethod, setPaymentMethod] = useState<'cash' | 'card' | 'online'>('cash');
+  const [selectedVetId, setSelectedVetId] = useState('v1');
+  const [showVetSelectModal, setShowVetSelectModal] = useState(false);
+
+  const availableVets = [
+    { id: 'v1', name: 'Dr. Roberto Silva', role: 'Especialista Cirugía', photoUrl: 'https://randomuser.me/api/portraits/men/32.jpg' },
+    { id: 'v2', name: 'Dra. Ana López', role: 'Medicina General', photoUrl: 'https://randomuser.me/api/portraits/women/44.jpg' },
+    { id: 'v3', name: 'Dra. Elena Ramos', role: 'Dermatología', photoUrl: 'https://randomuser.me/api/portraits/women/33.jpg' },
+    { id: 'any', name: 'Cualquier Médico Disponible', role: 'Asignación rápida por clínica', photoUrl: 'https://randomuser.me/api/portraits/lego/1.jpg' },
+  ];
+
+  const currentVet = availableVets.find(v => v.id === selectedVetId) || availableVets[0];
 
   const [confirmed, setConfirmed] = useState(false);
 
@@ -520,14 +531,18 @@ function RequestServiceContent() {
             <div className="flex flex-col gap-3">
               <Card3D className="bg-white border border-slate-100 p-4 rounded-3xl shadow-sm flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                  <img src="https://randomuser.me/api/portraits/men/32.jpg" alt="Vet" className="w-10 h-10 rounded-full object-cover border border-slate-200" />
+                  <img src={currentVet.photoUrl} alt={currentVet.name} className="w-11 h-11 rounded-2xl object-cover border-2 border-pawsBlue-500 shadow-xs" />
                   <div>
-                    <span className="text-[9px] font-black text-slate-400 uppercase block">Médico Asignado</span>
-                    <span className="text-sm font-black text-slate-900 block">Dr. Roberto Silva</span>
+                    <span className="text-[9px] font-black text-slate-400 uppercase block">Médico de Preferencia</span>
+                    <span className="text-sm font-black text-slate-900 block">{currentVet.name}</span>
                   </div>
                 </div>
-                <button className="px-3 py-1.5 rounded-full border border-slate-200 text-[10px] font-black text-slate-600 hover:bg-slate-50">
-                  Cambiar
+                <button
+                  type="button"
+                  onClick={() => setShowVetSelectModal(true)}
+                  className="px-3.5 py-1.5 rounded-full border-2 border-pawsBlue-200 text-pawsBlue-700 font-extrabold text-[10px] hover:bg-pawsBlue-50"
+                >
+                  Cambiar Médico
                 </button>
               </Card3D>
 
@@ -544,6 +559,51 @@ function RequestServiceContent() {
                 </Card3D>
               )}
             </div>
+
+            {/* MODAL SELECCION DE MEDICO PREFERIDO */}
+            {showVetSelectModal && (
+              <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+                <div className="bg-white rounded-[32px] border-2 border-slate-100 shadow-2xl max-w-md w-full p-6 flex flex-col gap-4">
+                  <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                    <div>
+                      <h3 className="text-lg font-black text-slate-900">Seleccionar Médico Preferido</h3>
+                      <p className="text-xs text-slate-500 font-bold">Elige qué especialista atenderá a tu mascota.</p>
+                    </div>
+                    <button onClick={() => setShowVetSelectModal(false)} className="text-slate-400 hover:text-slate-600 font-black">✕</button>
+                  </div>
+
+                  <div className="flex flex-col gap-2.5">
+                    {availableVets.map((v) => (
+                      <button
+                        key={v.id}
+                        onClick={() => {
+                          setSelectedVetId(v.id);
+                          setShowVetSelectModal(false);
+                        }}
+                        className={`p-3.5 rounded-2xl border-2 flex items-center justify-between transition-all text-left ${
+                          selectedVetId === v.id
+                            ? 'bg-pawsBlue-50 border-pawsBlue-500 text-pawsBlue-700 shadow-sm'
+                            : 'bg-white border-slate-100 text-slate-700 hover:border-slate-200'
+                        }`}
+                      >
+                        <div className="flex items-center gap-3">
+                          <img src={v.photoUrl} alt={v.name} className="w-10 h-10 rounded-xl object-cover border border-slate-200" />
+                          <div>
+                            <span className="block text-sm font-black">{v.name}</span>
+                            <span className="text-xs font-bold text-slate-500">{v.role}</span>
+                          </div>
+                        </div>
+                        {selectedVetId === v.id && <ShieldCheck className="w-5 h-5 text-pawsBlue-600" />}
+                      </button>
+                    ))}
+                  </div>
+
+                  <Button3D variant="ghost" fullWidth onClick={() => setShowVetSelectModal(false)}>
+                    Cerrar
+                  </Button3D>
+                </div>
+              </div>
+            )}
 
             <div className="mt-2">
               <Button3D

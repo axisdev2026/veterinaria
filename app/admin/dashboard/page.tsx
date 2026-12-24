@@ -19,7 +19,8 @@ import {
   User,
   ShieldCheck,
   Car,
-  Zap
+  Zap,
+  Stethoscope
 } from 'lucide-react';
 
 export default function AdminDashboard() {
@@ -56,8 +57,27 @@ export default function AdminDashboard() {
       status: 'pending_acceptance',
       cost: '$650.00',
       petId: '1'
+    },
+    {
+      id: 'req_002',
+      petName: 'Michi',
+      petPhoto: 'https://images.unsplash.com/photo-1514888286974-6c03e2ca1dba?auto=format&fit=crop&q=80&w=400',
+      ownerName: 'Laura Gómez',
+      ownerPhoto: 'https://randomuser.me/api/portraits/women/44.jpg',
+      service: 'Consulta Médica en Clínica',
+      type: 'clinic',
+      scheduledDate: 'Hoy (Ahora)',
+      scheduledTime: '17:00 - 18:00',
+      assignedVet: 'Dra. Elena Ramos',
+      assignedDriver: null,
+      time: 'Check-In Hace 2 min',
+      status: 'arrived_at_clinic',
+      cost: '$500.00',
+      petId: '2'
     }
   ]);
+
+  const router = React.useMemo(() => null, []);
 
   const [driverAssignNotice, setDriverAssignNotice] = useState<string | null>(null);
 
@@ -142,10 +162,17 @@ export default function AdminDashboard() {
 
                   <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                     <div className="flex items-center gap-2">
-                      <Badge3D variant="amber">🚗 Solicitud a Domicilio</Badge3D>
+                      <Badge3D variant={req.type === 'clinic' ? 'green' : 'amber'}>
+                        {req.type === 'clinic' ? '🏥 Consulta en Clínica' : '🚗 Solicitud a Domicilio'}
+                      </Badge3D>
                       <span className="text-[10px] font-bold text-slate-400">{req.time}</span>
                     </div>
 
+                    {req.status === 'arrived_at_clinic' && (
+                      <span className="flex items-center gap-1 text-[11px] font-black text-emerald-600 animate-bounce bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> 🚨 ¡PACIENTE EN RECEPCIÓN!
+                      </span>
+                    )}
                     {req.status === 'pending_acceptance' && (
                       <span className="flex items-center gap-1 text-[11px] font-black text-amber-600 animate-pulse">
                         <Clock className="w-3.5 h-3.5" /> Esperando Aceptación
@@ -220,6 +247,14 @@ export default function AdminDashboard() {
                   </div>
 
                   <div className="flex gap-3 pt-2">
+                    {req.status === 'arrived_at_clinic' && (
+                      <Link href={`/admin/pets?petId=${req.petId}`} className="w-full">
+                        <Button3D variant="green" fullWidth size="md" icon={<Stethoscope className="w-4 h-4" />}>
+                          🩺 Iniciar Atención (Atendiendo)
+                        </Button3D>
+                      </Link>
+                    )}
+
                     {req.status === 'pending_acceptance' && (
                       <Button3D variant="blue" fullWidth size="md" icon={<CheckCircle2 className="w-4 h-4" />} onClick={() => handleAcceptHomeVisit(req.id)}>
                         Aceptar Pedido
