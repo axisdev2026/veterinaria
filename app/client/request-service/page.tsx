@@ -591,13 +591,23 @@ function RequestServiceContent() {
                 </div>
 
                 {locationType === 'home' && (
-                  <div className="bg-emerald-50 p-3 rounded-xl border border-emerald-100 text-xs font-bold text-slate-700 flex flex-col gap-1">
+                  <div className="bg-emerald-50 p-3 rounded-xl border border-emerald-100 text-xs font-bold text-slate-700 flex flex-col gap-2">
                     <div className="flex justify-between items-center text-emerald-800">
                       <span>Llegada Estimada (ETA):</span>
                       <span className="font-black">🚗 {etaMinutesMin} - {etaMinutesMax} min</span>
                     </div>
                     <div className="text-[10px] text-slate-500 font-semibold truncate">
                       Ubicación: {userLocation.formatted_address || 'Av. Insurgentes Sur #1204, CDMX'} ({distanceKm.toFixed(1)} km)
+                    </div>
+                    <div className="border-t border-emerald-200/60 pt-2 mt-1 flex items-center justify-between text-[11px]">
+                      <div className="flex items-center gap-1.5">
+                        <img src="https://randomuser.me/api/portraits/men/32.jpg" alt="Vet" className="w-5 h-5 rounded-full object-cover" />
+                        <span>Dr. Roberto Silva</span>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <img src="https://randomuser.me/api/portraits/men/44.jpg" alt="Chofer" className="w-5 h-5 rounded-full object-cover" />
+                        <span>Mario López (Unidad 1)</span>
+                      </div>
                     </div>
                   </div>
                 )}

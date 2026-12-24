@@ -95,7 +95,7 @@ export default function AdminDashboard() {
         </div>
 
         <div className="flex items-center gap-3">
-          <Link href="/admin/pets">
+          <Link href="/admin/pets?openNew=true">
             <Button3D variant="blue" icon={<Plus className="w-4 h-4" />}>
               Nuevo Expediente
             </Button3D>
@@ -184,15 +184,15 @@ export default function AdminDashboard() {
                     </div>
 
                     <div className="border-t border-slate-200 pt-2 flex items-center justify-between mt-1">
-                      <div className="flex flex-col gap-1">
-                        <div className="flex items-center gap-2 text-[10px] font-black uppercase text-slate-500">
-                          <User className="w-3 h-3" />
-                          <span>Vet: {req.assignedVet}</span>
+                      <div className="flex flex-col gap-1.5">
+                        <div className="flex items-center gap-2 text-xs font-bold text-slate-700">
+                          <img src="https://randomuser.me/api/portraits/men/32.jpg" alt={req.assignedVet} className="w-6 h-6 rounded-full object-cover border border-slate-200" />
+                          <span>Vet: <strong className="text-slate-900">{req.assignedVet}</strong></span>
                         </div>
                         {req.assignedDriver && (
-                          <div className="flex items-center gap-2 text-[10px] font-black uppercase text-sky-600">
-                            <Car className="w-3 h-3" />
-                            <span>Unidad: {req.assignedDriver}</span>
+                          <div className="flex items-center gap-2 text-xs font-bold text-sky-700">
+                            <img src="https://randomuser.me/api/portraits/men/44.jpg" alt={req.assignedDriver} className="w-6 h-6 rounded-full object-cover border border-sky-300" />
+                            <span>Unidad: <strong className="text-sky-900">{req.assignedDriver}</strong></span>
                           </div>
                         )}
                       </div>

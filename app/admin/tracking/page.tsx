@@ -22,11 +22,11 @@ import {
 export default function AdminFleetTrackingPage() {
   const [progressUnit1, setProgressUnit1] = useState(30);
 
-  // Choferes dados de alta en el sistema para esta sucursal
+  // Choferes dados de alta en el sistema para esta sucursal con foto oficial sincronizada
   const registeredDrivers = [
-    { id: 'd1', name: 'Mario López', unit: 'Unidad 1', plates: 'JX-1920', vehicle: 'Nissan March', status: 'En ruta' },
-    { id: 'd2', name: 'Pedro Gutiérrez', unit: 'Unidad 2', plates: 'MY-4422', vehicle: 'Chevrolet Aveo', status: 'En base' },
-    { id: 'd3', name: 'Carlos Ruiz', unit: 'Unidad 3', plates: 'HZ-9910', vehicle: 'Renault Kangoo', status: 'En base' },
+    { id: 'd1', name: 'Mario López', unit: 'Unidad 1', plates: 'JX-1920', vehicle: 'Nissan March 2024', photoUrl: 'https://randomuser.me/api/portraits/men/44.jpg', status: 'En ruta' },
+    { id: 'd2', name: 'Pedro Gutiérrez', unit: 'Unidad 2', plates: 'MY-4422', vehicle: 'Chevrolet Aveo 2023', photoUrl: 'https://randomuser.me/api/portraits/men/22.jpg', status: 'En base' },
+    { id: 'd3', name: 'Carlos Ruiz', unit: 'Unidad 3', plates: 'HZ-9910', vehicle: 'Renault Kangoo 2025', photoUrl: 'https://randomuser.me/api/portraits/men/33.jpg', status: 'En base' },
   ];
 
   // Estado del Chofer Asignado a la Ruta Activa (Max)
@@ -56,7 +56,7 @@ export default function AdminFleetTrackingPage() {
               <Map className="w-6 h-6" />
               <h1 className="text-xl font-black text-slate-900 tracking-tight">Despacho de Flotilla</h1>
             </div>
-            <Badge3D variant="green" className="text-[9px]">Asignación Manual</Badge3D>
+            <Badge3D variant="green" className="text-[9px]">Fotos Sincronizadas</Badge3D>
           </div>
           <p className="text-xs font-bold text-slate-500">Gestión y control de choferes dados de alta en la sucursal.</p>
         </div>
@@ -76,7 +76,7 @@ export default function AdminFleetTrackingPage() {
               <span className="text-[10px] font-black text-slate-400">ETA: 15 MIN</span>
             </div>
 
-            {/* Chofer Asignado (Con Control de Reasignación) */}
+            {/* Chofer Asignado (Con Foto Sincronizada) */}
             <div className="bg-slate-50 p-3.5 rounded-2xl border border-slate-200 flex flex-col gap-3">
               <div className="flex items-center justify-between">
                 <span className="text-[10px] font-black uppercase text-slate-400 flex items-center gap-1">
@@ -92,9 +92,11 @@ export default function AdminFleetTrackingPage() {
 
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-full bg-amber-500 text-white flex items-center justify-center font-black shadow-sm">
-                    <Car className="w-5 h-5" />
-                  </div>
+                  <img
+                    src={currentDriver.photoUrl}
+                    alt={currentDriver.name}
+                    className="w-12 h-12 rounded-2xl object-cover border-2 border-pawsBlue-500 shadow-sm"
+                  />
                   <div className="flex flex-col">
                     <span className="text-xs font-black text-slate-900">{currentDriver.name}</span>
                     <span className="text-[10px] font-bold text-slate-500">{currentDriver.vehicle} • {currentDriver.unit}</span>
@@ -104,10 +106,10 @@ export default function AdminFleetTrackingPage() {
               </div>
             </div>
 
-            {/* Personal Médico */}
+            {/* Personal Médico (Con Foto Sincronizada) */}
             <div className="flex items-center justify-between px-1">
               <div className="flex items-center gap-2.5">
-                <img src="https://randomuser.me/api/portraits/men/32.jpg" alt="Vet" className="w-8 h-8 rounded-full object-cover border border-slate-200" />
+                <img src="https://randomuser.me/api/portraits/men/32.jpg" alt="Dr. Roberto Silva" className="w-9 h-9 rounded-full object-cover border border-slate-200 shadow-xs" />
                 <div className="flex flex-col">
                   <span className="text-[9px] font-black uppercase text-slate-400">Médico a bordo</span>
                   <span className="text-xs font-black text-slate-900">Dr. Roberto Silva</span>
@@ -138,16 +140,14 @@ export default function AdminFleetTrackingPage() {
             </div>
           </div>
 
-          {/* LISTA DE CHOFERES REGISTRADOS EN BASE */}
+          {/* LISTA DE CHOFERES REGISTRADOS EN BASE CON FOTO */}
           <div className="flex flex-col gap-2 mt-2">
             <h3 className="text-xs font-black text-slate-900 uppercase tracking-wide">Choferes Registrados en Sucursal</h3>
 
             {registeredDrivers.map((driver) => (
               <div key={driver.id} className="p-3 bg-white border border-slate-200 rounded-2xl flex items-center justify-between shadow-sm">
                 <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center font-bold">
-                    🚗
-                  </div>
+                  <img src={driver.photoUrl} alt={driver.name} className="w-9 h-9 rounded-xl object-cover border border-slate-200" />
                   <div>
                     <span className="block text-xs font-black text-slate-900">{driver.name}</span>
                     <span className="text-[10px] text-slate-500 font-bold">{driver.vehicle} ({driver.plates})</span>
@@ -209,7 +209,7 @@ export default function AdminFleetTrackingPage() {
         </div>
       </div>
 
-      {/* MODAL PARA REASIGNAR CHOFER CUALIFICADO */}
+      {/* MODAL PARA REASIGNAR CHOFER CUALIFICADO CON FOTOS */}
       {showDriverAssignModal && (
         <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-[32px] border-2 border-slate-100 shadow-2xl max-w-md w-full p-6 flex flex-col gap-5">
@@ -236,9 +236,7 @@ export default function AdminFleetTrackingPage() {
                   }`}
                 >
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-amber-500 text-white flex items-center justify-center font-bold">
-                      🚗
-                    </div>
+                    <img src={driver.photoUrl} alt={driver.name} className="w-10 h-10 rounded-xl object-cover border border-slate-200 shadow-sm" />
                     <div>
                       <span className="block text-sm font-black">{driver.name}</span>
                       <span className="text-xs font-bold text-slate-500">{driver.vehicle} ({driver.plates})</span>

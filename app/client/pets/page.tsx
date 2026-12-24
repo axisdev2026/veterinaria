@@ -90,20 +90,35 @@ export default function ClientPetsPage() {
   return (
     <div className="flex flex-col gap-5 text-slate-900 font-sans">
 
-      {/* 1. Header Banner */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
-            <Heart className="w-6 h-6 text-pawsBlue-500 fill-pawsBlue-500" /> Mis Mascotas
-          </h1>
-          <p className="text-slate-500 text-xs font-semibold mt-0.5">
-            Expediente médico y carnet de salud.
-          </p>
+      {/* 1. Header Banner & Sync Notification */}
+      <div className="flex flex-col gap-3">
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
+              <Heart className="w-6 h-6 text-pawsBlue-500 fill-pawsBlue-500" /> Mis Mascotas
+            </h1>
+            <p className="text-slate-500 text-xs font-semibold mt-0.5">
+              Expediente médico y carnet de salud sincronizado.
+            </p>
+          </div>
+
+          <Badge3D variant="blue" icon={<Sparkles className="w-3.5 h-3.5" />}>
+            VetCare Paws
+          </Badge3D>
         </div>
 
-        <Badge3D variant="blue" icon={<Sparkles className="w-3.5 h-3.5" />}>
-          VetCare Paws
-        </Badge3D>
+        {/* NOTIFICACION DE SINCRONIZACION AUTOMATICA CLINICA ↔ CLIENTE */}
+        <div className="bg-emerald-50 border border-emerald-200 p-3.5 rounded-2xl flex items-center gap-3 shadow-xs">
+          <div className="w-8 h-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-xs font-bold">
+            ✓
+          </div>
+          <div className="flex flex-col">
+            <span className="text-xs font-black text-emerald-900">¡Expedientes Sincronizados con la Clínica!</span>
+            <span className="text-[10px] font-bold text-emerald-700 leading-tight">
+              Identificamos tu cuenta y hemos vinculado tus mascotas y recetas registradas previamente en la clínica.
+            </span>
+          </div>
+        </div>
       </div>
 
       {/* 2. DYNAMIC PROMO SLIDER (Rappi / Uber Eats Style) */}
