@@ -7,6 +7,7 @@ import { Button3D } from '@/components/ui/Button3D';
 import { Badge3D } from '@/components/ui/Badge3D';
 import { Input3D } from '@/components/ui/Input3D';
 import { GoogleMapsProvider } from '@/lib/GoogleMapsContext';
+import { AppointmentsProvider, useAppointments } from '@/lib/AppointmentsContext';
 import BuscadorDireccionMaps, { DireccionCompleta } from '@/components/mapa/BuscadorDireccionMaps';
 import {
   Dog,
@@ -805,10 +806,12 @@ function AdminPetsContent() {
 
 export default function AdminPetsPage() {
   return (
-    <GoogleMapsProvider>
-      <Suspense fallback={<div className="p-6 text-center text-slate-500 font-bold">Cargando expediente...</div>}>
-        <AdminPetsContent />
-      </Suspense>
-    </GoogleMapsProvider>
+    <AppointmentsProvider>
+      <GoogleMapsProvider>
+        <Suspense fallback={<div className="p-6 text-center text-slate-500 font-bold">Cargando expediente...</div>}>
+          <AdminPetsContent />
+        </Suspense>
+      </GoogleMapsProvider>
+    </AppointmentsProvider>
   );
 }

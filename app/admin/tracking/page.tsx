@@ -6,6 +6,7 @@ import { Badge3D } from '@/components/ui/Badge3D';
 import { Button3D } from '@/components/ui/Button3D';
 import { GoogleMapsProvider } from '@/lib/GoogleMapsContext';
 import { BranchesProvider, useBranches } from '@/lib/BranchesContext';
+import { AppointmentsProvider, useAppointments } from '@/lib/AppointmentsContext';
 import MapaBase from '@/components/mapa/MapaBase';
 import { Marker, Polyline } from '@react-google-maps/api';
 import {
@@ -123,6 +124,8 @@ function AdminFleetTrackingContent() {
     return () => { active = false; };
   }, [currentDriver.id, currentDriver.lat, currentDriver.lng]);
 
+  const { assignDriver } = useAppointments();
+
   // Manejo de la regla de proximidad de 3 KM al seleccionar chofer
   const handleSelectDriver = (driver: typeof registeredDrivers[0]) => {
     const distanceKm = getDriverDistanceKm(driver.lat, driver.lng);
@@ -138,6 +141,18 @@ function AdminFleetTrackingContent() {
     setAssignErrorMsg(null);
     setAssignedDriverId(driver.id);
     setShowDriverAssignModal(false);
+
+    // Sincronizar asignación en vivo en AppointmentsContext
+    assignDriver('1', {
+      id: driver.id,
+      name: driver.name,
+      unit: driver.unit,
+      plates: driver.plates,
+      photoUrl: driver.photoUrl,
+      phone: '+52 55 1234 5678',
+      lat: driver.lat,
+      lng: driver.lng
+    });
 
     // Enviar alerta al chofer en tiempo real
     if (driver.status === 'En ruta') {
@@ -402,10 +417,12 @@ function AdminFleetTrackingContent() {
 
 export default function AdminFleetTrackingPage() {
   return (
-    <BranchesProvider>
-      <GoogleMapsProvider>
-        <AdminFleetTrackingContent />
-      </GoogleMapsProvider>
-    </BranchesProvider>
+    <AppointmentsProvider>
+      <BranchesProvider>
+        <GoogleMapsProvider>
+          <AdminFleetTrackingContent />
+        </GoogleMapsProvider>
+      </BranchesProvider>
+    </AppointmentsProvider>
   );
 }

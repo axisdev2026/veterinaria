@@ -22,8 +22,9 @@ import {
   Zap,
   Stethoscope
 } from 'lucide-react';
+import { AppointmentsProvider, useAppointments } from '@/lib/AppointmentsContext';
 
-export default function AdminDashboard() {
+function AdminDashboardContent() {
   const [incomingRequests, setIncomingRequests] = useState<{
     id: string;
     petName: string;
@@ -79,6 +80,7 @@ export default function AdminDashboard() {
 
   const router = React.useMemo(() => null, []);
 
+  const { assignDriver } = useAppointments();
   const [driverAssignNotice, setDriverAssignNotice] = useState<string | null>(null);
 
   const handleAcceptHomeVisit = (id: string) => {
@@ -86,14 +88,25 @@ export default function AdminDashboard() {
   };
 
   const handleAssignDriver = (id: string) => {
-    // Asignación validada por regla de proximidad de 3 km (Mario López a 1.8 km en ruta)
+    // Sincronizar asignación en tiempo real con AppointmentsContext
+    assignDriver('1', {
+      id: 'd1',
+      name: 'Mario López',
+      unit: 'Unidad 1',
+      plates: 'JX-1920',
+      photoUrl: 'https://randomuser.me/api/portraits/men/44.jpg',
+      phone: '+52 55 1234 5678',
+      lat: 19.3920,
+      lng: -99.1720
+    });
+
     setIncomingRequests(reqs => reqs.map(r => r.id === id ? {
       ...r,
       status: 'in_transit',
       assignedDriver: 'Mario López (Unidad 1 - JX-1920)'
     } : r));
 
-    setDriverAssignNotice('⚡ Chofer Mario López asignado a 1.8 km (Apto en ruta <= 3 km). Notificación en vivo enviada a la Unidad 1.');
+    setDriverAssignNotice('⚡ Chofer Mario López asignado (Unidad 1). Sincronizado en vivo con la app del cliente y chofer.');
     setTimeout(() => setDriverAssignNotice(null), 5000);
   };
 
@@ -287,5 +300,13 @@ export default function AdminDashboard() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function AdminDashboard() {
+  return (
+    <AppointmentsProvider>
+      <AdminDashboardContent />
+    </AppointmentsProvider>
   );
 }
