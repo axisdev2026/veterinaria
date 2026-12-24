@@ -4,6 +4,8 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { Icon3D } from '@/components/ui/Icon3D';
+import { Button3D } from '@/components/ui/Button3D';
+import { Badge3D } from '@/components/ui/Badge3D';
 import {
   Dog,
   Cat,
@@ -15,10 +17,6 @@ import {
   ChevronRight,
   Sparkles,
   Navigation,
-  Clock,
-  Zap,
-  Calendar,
-  Stethoscope,
   Heart
 } from 'lucide-react';
 
@@ -30,11 +28,11 @@ export default function ClientPetsPage() {
       id: '1',
       name: 'Max',
       species: 'dog',
-      breed: 'Golden Retriever',
-      age: '3 años',
-      weight: '28.5 kg',
-      photoUrl: 'https://images.unsplash.com/photo-1552053831-71594a27632d?auto=format&fit=crop&q=80&w=400',
-      status: 'Sano & Al día',
+      breed: 'Labrador Retriever',
+      age: '5 meses',
+      weight: '12 kg',
+      photoUrl: 'https://images.unsplash.com/photo-1552053831-71594a27632d?auto=format&fit=crop&q=80&w=800',
+      status: 'Saludable',
       healthScore: 98,
       activePrescription: {
         medication: 'Amoxicilina 250mg',
@@ -51,9 +49,9 @@ export default function ClientPetsPage() {
       breed: 'Persa Blanco',
       age: '2 años',
       weight: '4.2 kg',
-      photoUrl: 'https://images.unsplash.com/photo-1514888286974-6c03e2ca1dba?auto=format&fit=crop&q=80&w=400',
+      photoUrl: 'https://images.unsplash.com/photo-1514888286974-6c03e2ca1dba?auto=format&fit=crop&q=80&w=800',
       status: 'En tratamiento',
-      healthScore: 85,
+      healthScore: 88,
       activePrescription: {
         medication: 'Gotas Ketoconazol',
         dosage: '2 gotas en oído derecho',
@@ -69,131 +67,89 @@ export default function ClientPetsPage() {
   return (
     <div className="flex flex-col gap-5 text-slate-900 font-sans">
 
-      {/* 1. Rappi Live Delivery / Vet Tracking Banner */}
-      <Link href="/client/tracking/1">
-        <motion.div
-          whileHover={{ scale: 1.02 }}
-          whileTap={{ scale: 0.98 }}
-          className="bg-gradient-to-r from-rappi-500 via-rappi-600 to-amber-500 text-white p-3.5 rounded-2xl shadow-rappi-md flex items-center justify-between cursor-pointer border border-rappi-400/40"
-        >
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-white/20 backdrop-blur-md flex items-center justify-center font-bold text-white text-lg shrink-0">
-              🚗
-            </div>
-            <div>
-              <div className="flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-amber-200">
-                <span className="w-2 h-2 rounded-full bg-amber-300 animate-ping" />
-                <span>Dr. Roberto en Ruta</span>
-              </div>
-              <h4 className="font-extrabold text-xs text-white">Visita a Domicilio • Llega en ~8 min</h4>
-            </div>
-          </div>
-          <div className="bg-white/20 backdrop-blur-md px-2.5 py-1 rounded-full text-[11px] font-black flex items-center gap-1 text-white shrink-0">
-            <span>Ver Mapa</span>
-            <ChevronRight className="w-3.5 h-3.5" />
-          </div>
-        </motion.div>
-      </Link>
-
-      {/* 2. Pet Stories Bar */}
-      <div className="flex flex-col gap-2">
-        <div className="flex items-center justify-between">
-          <span className="text-xs font-black uppercase tracking-wider text-slate-400">Mis Mascotas</span>
-          <span className="text-[11px] font-bold text-rappi-500">+ Agregar nueva</span>
+      {/* 1. Header Banner */}
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
+            <Heart className="w-6 h-6 text-pawsBlue-500 fill-pawsBlue-500" /> Mis Mascotas
+          </h1>
+          <p className="text-slate-500 text-xs font-semibold mt-0.5">
+            Expediente médico, carnet y solicitud a domicilio.
+          </p>
         </div>
 
-        <div className="flex items-center gap-3 overflow-x-auto pb-1 scrollbar-none">
-          {pets.map((p) => {
-            const isSelected = p.id === activePetId;
-            return (
-              <button
-                key={p.id}
-                onClick={() => setActivePetId(p.id)}
-                className={`flex items-center gap-2.5 px-3 py-1.5 rounded-full border transition-all shrink-0 ${
-                  isSelected
-                    ? 'bg-slate-900 text-white border-slate-900 shadow-md scale-105 font-black'
-                    : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50 font-bold'
-                }`}
-              >
-                <img
-                  src={p.photoUrl}
-                  alt={p.name}
-                  className="w-7 h-7 rounded-full object-cover border border-white"
-                />
-                <span className="text-xs">{p.name}</span>
-                <span className="text-[10px] opacity-75">{p.species === 'dog' ? '🐶' : '🐱'}</span>
-              </button>
-            );
-          })}
-        </div>
+        <Badge3D variant="blue" icon={<Sparkles className="w-3.5 h-3.5" />}>
+          VetCare Paws
+        </Badge3D>
       </div>
 
-      {/* 3. Sleek 3D Category Figures Grid (Domicilio, Consulta, Baño & Corte, Farmacia) */}
-      <div className="grid grid-cols-4 gap-2">
-        <Link href="/client/request-service" className="flex flex-col items-center gap-1.5 group">
-          <Icon3D type="domicilio" size="md" />
-          <span className="text-[10px] font-extrabold text-slate-800 text-center leading-tight">Domicilio</span>
-        </Link>
-
-        <Link href="/client/request-service" className="flex flex-col items-center gap-1.5 group">
-          <Icon3D type="consulta" size="md" />
-          <span className="text-[10px] font-extrabold text-slate-800 text-center leading-tight">Consulta</span>
-        </Link>
-
-        <Link href="/client/request-service" className="flex flex-col items-center gap-1.5 group">
-          <Icon3D type="bano" size="md" />
-          <span className="text-[10px] font-extrabold text-slate-800 text-center leading-tight">Baño & Corte</span>
-        </Link>
-
-        <Link href="/client/shop" className="flex flex-col items-center gap-1.5 group">
-          <Icon3D type="farmacia" size="md" />
-          <span className="text-[10px] font-extrabold text-slate-800 text-center leading-tight">Farmacia</span>
-        </Link>
+      {/* 2. Filter Pills Category Selector */}
+      <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+        {pets.map((p) => {
+          const isSelected = p.id === activePetId;
+          return (
+            <button
+              key={p.id}
+              onClick={() => setActivePetId(p.id)}
+              className={`flex items-center gap-2 px-4 py-2 rounded-full font-black text-xs transition-all shrink-0 ${
+                isSelected
+                  ? 'bg-pawsBlue-500 text-white shadow-paws-blue scale-105'
+                  : 'bg-white text-slate-600 border border-pawsBlue-100 hover:bg-pawsBlue-50'
+              }`}
+            >
+              <span>{p.species === 'dog' ? '🐶' : '🐱'}</span>
+              <span>{p.name}</span>
+            </button>
+          );
+        })}
+        <button className="flex items-center gap-1 px-3 py-2 rounded-full bg-white border border-pawsBlue-100 text-pawsBlue-600 font-bold text-xs shrink-0 hover:bg-pawsBlue-50">
+          <Plus className="w-3.5 h-3.5" /> Agregar
+        </button>
       </div>
 
-      {/* 4. Active Pet Health Card */}
-      <div className="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-clean-card flex flex-col gap-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3.5">
-            <div className="relative">
-              <img
-                src={currentPet.photoUrl}
-                alt={currentPet.name}
-                className="w-14 h-14 rounded-2xl object-cover border-2 border-slate-100 shadow-sm"
-              />
-              <span className="absolute -bottom-1 -right-1 bg-white rounded-full px-1 text-[10px] shadow-xs border">
-                {currentPet.species === 'dog' ? '🐶' : '🐱'}
-              </span>
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h3 className="font-black text-xl text-slate-900">{currentPet.name}</h3>
-                <span className="text-xs font-bold text-slate-400">({currentPet.breed})</span>
-              </div>
-              <p className="text-xs text-slate-500 font-semibold mt-0.5">
-                {currentPet.age} • {currentPet.weight}
-              </p>
-            </div>
+      {/* 3. BORDERLESS PET HERO CARD (Envato Paws Style - NO BORDER ON IMAGE) */}
+      <div className="bg-white rounded-[32px] p-5 border border-pawsBlue-100/80 shadow-paws-card flex flex-col gap-4 relative overflow-hidden">
+
+        {/* Full-bleed BORDERLESS Pet Image */}
+        <div className="relative w-full h-56 rounded-2xl overflow-hidden shadow-md">
+          <img
+            src={currentPet.photoUrl}
+            alt={currentPet.name}
+            className="w-full h-full object-cover border-0 outline-none transform hover:scale-105 transition-transform duration-500"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-slate-900/60 via-transparent to-transparent pointer-events-none" />
+
+          {/* Species Overlay */}
+          <div className="absolute top-3 left-3">
+            <Badge3D variant="white" icon={<Sparkles className="w-3 h-3 text-pawsBlue-500" />}>
+              {currentPet.species === 'dog' ? '🐶 Perro' : '🐱 Gato'}
+            </Badge3D>
           </div>
 
-          <div className="flex flex-col items-end">
-            <div className="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-black text-xs flex items-center gap-1">
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+          {/* Health Status Overlay */}
+          <div className="absolute top-3 right-3">
+            <div className="px-3 py-1 rounded-full bg-emerald-500 text-white font-black text-xs shadow-md flex items-center gap-1">
+              <ShieldCheck className="w-3.5 h-3.5" />
               <span>{currentPet.status}</span>
             </div>
-            <span className="text-[10px] text-slate-400 font-bold mt-1">Salud: {currentPet.healthScore}%</span>
+          </div>
+
+          {/* Pet Info Overlay */}
+          <div className="absolute bottom-3 left-4 text-white">
+            <h3 className="text-2xl font-black text-white leading-tight drop-shadow-md">{currentPet.name}</h3>
+            <p className="text-xs font-bold text-slate-200 opacity-90">{currentPet.breed} • {currentPet.age} • {currentPet.weight}</p>
           </div>
         </div>
 
-        {/* Prescription Alert */}
+        {/* Prescription Card */}
         {currentPet.activePrescription && (
-          <div className="bg-amber-500/10 border border-amber-500/20 p-3.5 rounded-2xl flex flex-col gap-1">
-            <div className="flex items-center justify-between text-xs font-black text-amber-900">
+          <div className="bg-pawsBlue-50/80 border border-pawsBlue-100 p-3.5 rounded-2xl flex flex-col gap-1">
+            <div className="flex items-center justify-between text-xs font-black text-pawsBlue-800">
               <span className="flex items-center gap-1.5">
-                <Pill className="w-4 h-4 text-amber-600" /> Dosis Pendiente:
+                <Pill className="w-4 h-4 text-pawsBlue-500" /> Dosis Pendiente:
               </span>
-              <span className="text-[10px] bg-white text-amber-900 px-2 py-0.5 rounded-full font-extrabold border border-amber-200">
-                {currentPet.nextDose || currentPet.activePrescription.nextDose}
+              <span className="text-[10px] bg-white text-pawsBlue-700 px-2.5 py-0.5 rounded-full font-black border border-pawsBlue-200">
+                {currentPet.activePrescription.nextDose}
               </span>
             </div>
             <p className="font-extrabold text-xs text-slate-900 mt-1">{currentPet.activePrescription.medication}</p>
@@ -204,7 +160,7 @@ export default function ClientPetsPage() {
         {/* Vaccines & Consultations */}
         <div className="grid grid-cols-2 gap-2 text-xs">
           <div className="bg-slate-50 p-3 rounded-2xl border border-slate-100 flex items-center gap-2">
-            <Syringe className="w-4 h-4 text-rappi-500 shrink-0" />
+            <Syringe className="w-4 h-4 text-pawsBlue-500 shrink-0" />
             <div>
               <span className="text-[9px] font-black text-slate-400 uppercase block">Próx. Vacuna</span>
               <span className="font-extrabold text-slate-800 text-[11px] truncate block">{currentPet.nextVaccine}</span>
@@ -212,34 +168,111 @@ export default function ClientPetsPage() {
           </div>
 
           <div className="bg-slate-50 p-3 rounded-2xl border border-slate-100 flex items-center gap-2">
-            <FileText className="w-4 h-4 text-emerald-600 shrink-0" />
+            <FileText className="w-4 h-4 text-pawsBlue-600 shrink-0" />
             <div>
-              <span className="text-[9px] font-black text-slate-400 uppercase block">Última Visita</span>
+              <span className="text-[9px] font-black text-slate-400 uppercase block">Última Consulta</span>
               <span className="font-extrabold text-slate-800 text-[11px] truncate block">{currentPet.lastConsultation}</span>
             </div>
           </div>
         </div>
 
-        {/* Action Button */}
         <Link href="/client/request-service">
-          <button className="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-rappi-500 to-rappi-600 text-white font-black text-xs shadow-rappi-sm border-b-2 border-rappi-700 active:translate-y-0.5 flex items-center justify-center gap-2 transition-all">
-            <span>Pedir Servicio a Domicilio para {currentPet.name}</span>
-            <ChevronRight className="w-4 h-4" />
-          </button>
+          <Button3D variant="blue" fullWidth size="lg" icon={<ChevronRight className="w-5 h-5" />}>
+            Solicitar Servicio para {currentPet.name}
+          </Button3D>
         </Link>
       </div>
 
-      {/* 5. Rappi Promo Banner */}
-      <div className="bg-gradient-to-r from-slate-900 to-slate-800 text-white p-4 rounded-3xl flex items-center justify-between border border-slate-700 shadow-md">
-        <div className="flex flex-col gap-1">
-          <span className="text-[10px] font-black uppercase text-rappi-400 tracking-wider">Promoción de la Semana</span>
-          <h4 className="font-black text-sm text-white">20% OFF en Baño a Domicilio</h4>
-          <p className="text-[11px] text-slate-300 font-medium">Aplica para perros y gatos este fin de semana.</p>
-        </div>
+      {/* 4. BOXEE-STYLE SERVICES MENU SECTION (Horizontal Cards with 3D Illustration & Chevron Arrow) */}
+      <div className="flex flex-col gap-3 pt-2">
+        <h2 className="text-base font-black text-slate-900 tracking-tight">Servicios Veterinarios (Estilo Boxee)</h2>
+
+        {/* Option 1: Visita a Domicilio (Scooter/Auto) */}
         <Link href="/client/request-service">
-          <button className="px-3.5 py-2 rounded-xl bg-rappi-500 text-white font-extrabold text-xs shadow-rappi-sm shrink-0">
-            Pedir
-          </button>
+          <motion.div
+            whileHover={{ scale: 1.02 }}
+            whileTap={{ scale: 0.98 }}
+            className="bg-white p-4 rounded-2xl border border-pawsBlue-100 shadow-sm flex items-center justify-between cursor-pointer group"
+          >
+            <div className="flex items-center gap-4">
+              <Icon3D type="domicilio" size="lg" />
+              <div>
+                <h3 className="font-black text-base text-slate-900 group-hover:text-pawsBlue-600 transition-colors">
+                  Visita a Domicilio Express
+                </h3>
+                <p className="text-xs text-slate-500 font-semibold mt-0.5">
+                  El veterinario acude a tu casa en vehículo equipado con GPS.
+                </p>
+              </div>
+            </div>
+            <ChevronRight className="w-5 h-5 text-slate-400 group-hover:text-pawsBlue-500 transition-colors" />
+          </motion.div>
+        </Link>
+
+        {/* Option 2: Consulta en Clínica */}
+        <Link href="/client/request-service">
+          <motion.div
+            whileHover={{ scale: 1.02 }}
+            whileTap={{ scale: 0.98 }}
+            className="bg-white p-4 rounded-2xl border border-pawsBlue-100 shadow-sm flex items-center justify-between cursor-pointer group"
+          >
+            <div className="flex items-center gap-4">
+              <Icon3D type="consulta" size="lg" />
+              <div>
+                <h3 className="font-black text-base text-slate-900 group-hover:text-pawsBlue-600 transition-colors">
+                  Consulta Médica en Clínica
+                </h3>
+                <p className="text-xs text-slate-500 font-semibold mt-0.5">
+                  Atención médica presencial en consultorio especializado.
+                </p>
+              </div>
+            </div>
+            <ChevronRight className="w-5 h-5 text-slate-400 group-hover:text-pawsBlue-500 transition-colors" />
+          </motion.div>
+        </Link>
+
+        {/* Option 3: Baño & Estética */}
+        <Link href="/client/request-service">
+          <motion.div
+            whileHover={{ scale: 1.02 }}
+            whileTap={{ scale: 0.98 }}
+            className="bg-white p-4 rounded-2xl border border-pawsBlue-100 shadow-sm flex items-center justify-between cursor-pointer group"
+          >
+            <div className="flex items-center gap-4">
+              <Icon3D type="bano" size="lg" />
+              <div>
+                <h3 className="font-black text-base text-slate-900 group-hover:text-pawsBlue-600 transition-colors">
+                  Baño & Estética Canina/Felina
+                </h3>
+                <p className="text-xs text-slate-500 font-semibold mt-0.5">
+                  Secado, corte de uñas, limpieza de oídos y aroma.
+                </p>
+              </div>
+            </div>
+            <ChevronRight className="w-5 h-5 text-slate-400 group-hover:text-pawsBlue-500 transition-colors" />
+          </motion.div>
+        </Link>
+
+        {/* Option 4: Farmacia & Marketplace */}
+        <Link href="/client/shop">
+          <motion.div
+            whileHover={{ scale: 1.02 }}
+            whileTap={{ scale: 0.98 }}
+            className="bg-white p-4 rounded-2xl border border-pawsBlue-100 shadow-sm flex items-center justify-between cursor-pointer group"
+          >
+            <div className="flex items-center gap-4">
+              <Icon3D type="farmacia" size="lg" />
+              <div>
+                <h3 className="font-black text-base text-slate-900 group-hover:text-pawsBlue-600 transition-colors">
+                  Farmacia & Tienda Veterinaria
+                </h3>
+                <p className="text-xs text-slate-500 font-semibold mt-0.5">
+                  Alimentos de alta gama, desparasitantes y recetas a domicilio.
+                </p>
+              </div>
+            </div>
+            <ChevronRight className="w-5 h-5 text-slate-400 group-hover:text-pawsBlue-500 transition-colors" />
+          </motion.div>
         </Link>
       </div>
     </div>
