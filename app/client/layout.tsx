@@ -10,12 +10,14 @@ import {
   Navigation,
   MapPin,
   ChevronDown,
-  ArrowLeft,
-  Bell
+  ArrowLeft
 } from 'lucide-react';
 
 export default function ClientLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+
+  // Ocultar Navbar y Header en la pantalla de tracking (Edge-to-Edge experience)
+  const isTrackingScreen = pathname.includes('/client/tracking');
 
   const mobileNav = [
     { name: 'Inicio', href: '/client/pets', icon: Dog },
@@ -23,6 +25,16 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     { name: 'Rastreo GPS', href: '/client/tracking/1', icon: Navigation },
     { name: 'Tienda', href: '/client/shop', icon: ShoppingBag },
   ];
+
+  if (isTrackingScreen) {
+    return (
+      <div className="min-h-screen bg-slate-900 text-slate-900 flex justify-center font-sans">
+        <div className="w-full max-w-md bg-white min-h-screen flex flex-col relative overflow-hidden">
+          {children}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#F0F5FF] text-slate-900 flex justify-center font-sans">

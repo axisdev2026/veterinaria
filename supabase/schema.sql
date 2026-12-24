@@ -4,11 +4,12 @@
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 
 -- 2. ENUMS
-CREATE TYPE user_role AS ENUM ('admin', 'vet', 'client');
+CREATE TYPE user_role AS ENUM ('admin', 'vet', 'groomer', 'client');
 CREATE TYPE pet_species AS ENUM ('dog', 'cat', 'bird', 'other');
 CREATE TYPE appointment_type AS ENUM ('clinic', 'home_visit');
 CREATE TYPE appointment_status AS ENUM ('pending', 'confirmed', 'in_transit', 'in_progress', 'completed', 'cancelled');
 CREATE TYPE service_type AS ENUM ('consultation', 'grooming', 'vaccine', 'surgery', 'de-worming');
+CREATE TYPE day_of_week AS ENUM ('monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday');
 
 -- 3. TABLA DE PERFILES DE USUARIO (profiles)
 CREATE TABLE IF NOT EXISTS public.profiles (
@@ -23,6 +24,52 @@ CREATE TABLE IF NOT EXISTS public.profiles (
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL
 );
 
+-- =========================================================
+-- MOTOR DE RESERVAS Y AGENDA INTELIGENTE (NUEVAS TABLAS)
+-- =========================================================
+
+-- 3.1. CATÁLOGO DE SERVICIOS
+-- (El "cerebro" que dice cuánto dura cada cosa y quién puede hacerla)
+CREATE TABLE IF NOT EXISTS public.services_catalog (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    title TEXT NOT NULL,
+    description TEXT,
+    category service_type NOT NULL,
+    duration_minutes INT DEFAULT 30 NOT NULL,
+    required_role user_role DEFAULT 'vet'::user_role NOT NULL, -- 'vet' para consulta, 'groomer' para baño
+    base_price NUMERIC(10,2) DEFAULT 0.00 NOT NULL,
+    is_active BOOLEAN DEFAULT TRUE NOT NULL,
+    icon TEXT,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL
+);
+
+-- 3.2. TURNOS DEL PERSONAL MÉDICO Y ESTILISTAS
+-- (Horario laboral fijo de cada empleado)
+CREATE TABLE IF NOT EXISTS public.staff_schedules (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    staff_id UUID REFERENCES public.profiles(id) ON DELETE CASCADE NOT NULL,
+    day_of_week day_of_week NOT NULL,
+    start_time TIME NOT NULL, -- Ej: '09:00'
+    end_time TIME NOT NULL,   -- Ej: '18:00'
+    is_working BOOLEAN DEFAULT TRUE NOT NULL,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL,
+    UNIQUE(staff_id, day_of_week)
+);
+
+-- 3.3. BLOQUEOS DE HORARIO
+-- (Vacaciones, hora de comida o vehículo ocupado)
+CREATE TABLE IF NOT EXISTS public.schedule_blocks (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    staff_id UUID REFERENCES public.profiles(id) ON DELETE CASCADE NOT NULL,
+    block_date DATE NOT NULL,
+    start_time TIME NOT NULL,
+    end_time TIME NOT NULL,
+    reason TEXT, -- Ej: 'Comida', 'Urgencia Médica'
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL
+);
+
+-- =========================================================
+
 -- 4. TABLA DE MASCOTAS (pets)
 CREATE TABLE IF NOT EXISTS public.pets (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
@@ -30,8 +77,8 @@ CREATE TABLE IF NOT EXISTS public.pets (
     name TEXT NOT NULL,
     species pet_species DEFAULT 'dog'::pet_species NOT NULL,
     breed TEXT,
-    age INT, -- en meses o años
-    weight NUMERIC(5,2), -- en kg
+    age INT,
+    weight NUMERIC(5,2),
     photo_url TEXT,
     allergies TEXT[],
     medical_notes TEXT,
@@ -53,14 +100,14 @@ CREATE TABLE IF NOT EXISTS public.consultations (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL
 );
 
--- 6. TABLA DE RECETAS Y MEDICAMENTOS APLICADOS (prescriptions)
+-- 6. TABLA DE RECETAS Y MEDICAMENTOS (prescriptions)
 CREATE TABLE IF NOT EXISTS public.prescriptions (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     consultation_id UUID REFERENCES public.consultations(id) ON DELETE CASCADE,
     pet_id UUID REFERENCES public.pets(id) ON DELETE CASCADE NOT NULL,
     medication_name TEXT NOT NULL,
-    dosage TEXT NOT NULL, -- ej: "1 pastilla cada 12 horas"
-    duration TEXT NOT NULL, -- ej: "7 días"
+    dosage TEXT NOT NULL,
+    duration TEXT NOT NULL,
     applied_in_clinic BOOLEAN DEFAULT FALSE,
     start_date DATE DEFAULT CURRENT_DATE NOT NULL,
     end_date DATE,
@@ -73,11 +120,13 @@ CREATE TABLE IF NOT EXISTS public.appointments (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     client_id UUID REFERENCES public.profiles(id) ON DELETE CASCADE NOT NULL,
     pet_id UUID REFERENCES public.pets(id) ON DELETE CASCADE NOT NULL,
-    vet_id UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
-    service service_type DEFAULT 'consultation'::service_type NOT NULL,
+    assigned_staff_id UUID REFERENCES public.profiles(id) ON DELETE SET NULL, -- Quién lo va a atender
+    service_id UUID REFERENCES public.services_catalog(id) ON DELETE SET NULL, -- Ligado al nuevo catálogo
     location_type appointment_type DEFAULT 'clinic'::appointment_type NOT NULL,
     address TEXT,
-    scheduled_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    scheduled_date DATE NOT NULL,
+    scheduled_start_time TIME NOT NULL,
+    scheduled_end_time TIME NOT NULL, -- Calculado con el duration_minutes
     status appointment_status DEFAULT 'pending'::appointment_status NOT NULL,
     estimated_cost NUMERIC(10,2) DEFAULT 0.00 NOT NULL,
     final_cost NUMERIC(10,2),
@@ -92,7 +141,7 @@ CREATE TABLE IF NOT EXISTS public.tracking_sessions (
     vet_id UUID REFERENCES public.profiles(id) ON DELETE CASCADE NOT NULL,
     current_lat NUMERIC(10,7) NOT NULL,
     current_lng NUMERIC(10,7) NOT NULL,
-    status TEXT DEFAULT 'active' NOT NULL, -- active, arrived, finished
+    status TEXT DEFAULT 'active' NOT NULL,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL
 );
 
@@ -101,7 +150,7 @@ CREATE TABLE IF NOT EXISTS public.products (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     name TEXT NOT NULL,
     description TEXT,
-    category TEXT NOT NULL, -- Alimento, Medicamento, Accesorio, Estética
+    category TEXT NOT NULL,
     price NUMERIC(10,2) NOT NULL,
     cost_price NUMERIC(10,2),
     stock INT DEFAULT 0 NOT NULL,
@@ -116,58 +165,21 @@ CREATE TABLE IF NOT EXISTS public.sales (
     client_id UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
     vet_id UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
     total_amount NUMERIC(10,2) NOT NULL,
-    payment_method TEXT DEFAULT 'cash' NOT NULL, -- cash, card, transfer
+    payment_method TEXT DEFAULT 'cash' NOT NULL,
     notes TEXT,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL
 );
 
--- 11. TABLA DE DETALLE DE VENTAS (sale_items)
-CREATE TABLE IF NOT EXISTS public.sale_items (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    sale_id UUID REFERENCES public.sales(id) ON DELETE CASCADE NOT NULL,
-    product_id UUID REFERENCES public.products(id) ON DELETE SET NULL,
-    quantity INT NOT NULL,
-    unit_price NUMERIC(10,2) NOT NULL,
-    subtotal NUMERIC(10,2) NOT NULL
-);
-
--- 12. TABLA DE GASTOS OPERATIVOS (expenses)
-CREATE TABLE IF NOT EXISTS public.expenses (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    concept TEXT NOT NULL,
-    category TEXT NOT NULL, -- Insumos, Servicios, Renta, Salarios, Varios
-    amount NUMERIC(10,2) NOT NULL,
-    date DATE DEFAULT CURRENT_DATE NOT NULL,
-    notes TEXT,
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL
-);
-
--- HABILITAR RLS (ROW LEVEL SECURITY)
+-- HABILITAR RLS
 ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.services_catalog ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.staff_schedules ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.schedule_blocks ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.pets ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.consultations ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.prescriptions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.appointments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.tracking_sessions ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.products ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.sales ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.expenses ENABLE ROW LEVEL SECURITY;
 
--- POLITICAS DE SEGURIDAD BASICAS (Lectura y Escritura)
-CREATE POLICY "Permitir lectura publica de perfiles" ON public.profiles FOR SELECT USING (true);
-CREATE POLICY "Permitir actualización de perfil propio" ON public.profiles FOR UPDATE USING (auth.uid() = id);
-
-CREATE POLICY "Permitir lectura de mascotas" ON public.pets FOR SELECT USING (true);
-CREATE POLICY "Permitir gestion de mascotas" ON public.pets FOR ALL USING (true);
-
-CREATE POLICY "Permitir lectura de consultas" ON public.consultations FOR SELECT USING (true);
-CREATE POLICY "Permitir gestion de consultas" ON public.consultations FOR ALL USING (true);
-
-CREATE POLICY "Permitir lectura de citas" ON public.appointments FOR SELECT USING (true);
-CREATE POLICY "Permitir gestion de citas" ON public.appointments FOR ALL USING (true);
-
-CREATE POLICY "Permitir lectura de tracking" ON public.tracking_sessions FOR SELECT USING (true);
-CREATE POLICY "Permitir actualización de tracking" ON public.tracking_sessions FOR ALL USING (true);
-
-CREATE POLICY "Permitir lectura de productos" ON public.products FOR SELECT USING (true);
-CREATE POLICY "Permitir gestion de productos" ON public.products FOR ALL USING (true);
+-- POLITICAS BASICAS
+CREATE POLICY "Permitir lectura publica de catálogo" ON public.services_catalog FOR SELECT USING (true);
+CREATE POLICY "Permitir lectura de turnos a todos" ON public.staff_schedules FOR SELECT USING (true);
+CREATE POLICY "Permitir lectura de bloqueos a todos" ON public.schedule_blocks FOR SELECT USING (true);
