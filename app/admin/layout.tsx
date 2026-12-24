@@ -69,7 +69,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
       {/* Sidebar Desktop & Mobile Drawer */}
       <aside
-        className={`fixed md:static inset-y-0 left-0 z-[60] w-72 bg-white text-slate-900 p-6 flex flex-col justify-between border-r border-slate-200/80 transition-transform duration-300 md:translate-x-0 ${
+        className={`fixed md:static inset-y-0 left-0 z-[60] w-72 bg-white text-slate-900 p-6 flex flex-col justify-between border-r border-slate-200/50 transition-transform duration-300 md:translate-x-0 ${
           mobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
