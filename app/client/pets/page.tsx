@@ -17,7 +17,11 @@ import {
   ChevronRight,
   Sparkles,
   Navigation,
-  Heart
+  Clock,
+  Zap,
+  Calendar,
+  Heart,
+  Search
 } from 'lucide-react';
 
 export default function ClientPetsPage() {
@@ -67,14 +71,14 @@ export default function ClientPetsPage() {
   return (
     <div className="flex flex-col gap-5 text-slate-900 font-sans">
 
-      {/* 1. Header Banner */}
+      {/* 1. Envato Hero Banner Title */}
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
             <Heart className="w-6 h-6 text-pawsBlue-500 fill-pawsBlue-500" /> Mis Mascotas
           </h1>
           <p className="text-slate-500 text-xs font-semibold mt-0.5">
-            Expediente médico, carnet y solicitud a domicilio.
+            Expediente médico y carnet de salud.
           </p>
         </div>
 
@@ -107,10 +111,10 @@ export default function ClientPetsPage() {
         </button>
       </div>
 
-      {/* 3. BORDERLESS PET HERO CARD (Envato Paws Style - NO BORDER ON IMAGE) */}
+      {/* 3. BORDERLESS PET HERO CARD */}
       <div className="bg-white rounded-[32px] p-5 border border-pawsBlue-100/80 shadow-paws-card flex flex-col gap-4 relative overflow-hidden">
 
-        {/* Full-bleed BORDERLESS Pet Image */}
+        {/* Full-bleed Image */}
         <div className="relative w-full h-56 rounded-2xl overflow-hidden shadow-md">
           <img
             src={currentPet.photoUrl}
@@ -119,29 +123,25 @@ export default function ClientPetsPage() {
           />
           <div className="absolute inset-0 bg-gradient-to-t from-slate-900/60 via-transparent to-transparent pointer-events-none" />
 
-          {/* Species Overlay */}
+          {/* Overlays */}
           <div className="absolute top-3 left-3">
             <Badge3D variant="white" icon={<Sparkles className="w-3 h-3 text-pawsBlue-500" />}>
               {currentPet.species === 'dog' ? '🐶 Perro' : '🐱 Gato'}
             </Badge3D>
           </div>
-
-          {/* Health Status Overlay */}
           <div className="absolute top-3 right-3">
             <div className="px-3 py-1 rounded-full bg-emerald-500 text-white font-black text-xs shadow-md flex items-center gap-1">
               <ShieldCheck className="w-3.5 h-3.5" />
               <span>{currentPet.status}</span>
             </div>
           </div>
-
-          {/* Pet Info Overlay */}
           <div className="absolute bottom-3 left-4 text-white">
             <h3 className="text-2xl font-black text-white leading-tight drop-shadow-md">{currentPet.name}</h3>
             <p className="text-xs font-bold text-slate-200 opacity-90">{currentPet.breed} • {currentPet.age} • {currentPet.weight}</p>
           </div>
         </div>
 
-        {/* Prescription Card */}
+        {/* Prescription */}
         {currentPet.activePrescription && (
           <div className="bg-pawsBlue-50/80 border border-pawsBlue-100 p-3.5 rounded-2xl flex flex-col gap-1">
             <div className="flex items-center justify-between text-xs font-black text-pawsBlue-800">
@@ -157,7 +157,7 @@ export default function ClientPetsPage() {
           </div>
         )}
 
-        {/* Vaccines & Consultations */}
+        {/* History */}
         <div className="grid grid-cols-2 gap-2 text-xs">
           <div className="bg-slate-50 p-3 rounded-2xl border border-slate-100 flex items-center gap-2">
             <Syringe className="w-4 h-4 text-pawsBlue-500 shrink-0" />
@@ -175,20 +175,13 @@ export default function ClientPetsPage() {
             </div>
           </div>
         </div>
-
-        <Link href="/client/request-service">
-          <Button3D variant="blue" fullWidth size="lg" icon={<ChevronRight className="w-5 h-5" />}>
-            Solicitar Servicio para {currentPet.name}
-          </Button3D>
-        </Link>
       </div>
 
-      {/* 4. BOXEE-STYLE SERVICES MENU SECTION (Horizontal Cards with 3D Illustration & Chevron Arrow) */}
+      {/* 4. BOXEE-STYLE SERVICES MENU SECTION */}
       <div className="flex flex-col gap-3 pt-2">
-        <h2 className="text-base font-black text-slate-900 tracking-tight">Servicios Veterinarios (Estilo Boxee)</h2>
+        <h2 className="text-base font-black text-slate-900 tracking-tight">Pedir Servicios</h2>
 
-        {/* Option 1: Visita a Domicilio (Scooter/Auto) */}
-        <Link href="/client/request-service">
+        <Link href={`/client/request-service?petId=${currentPet.id}`}>
           <motion.div
             whileHover={{ scale: 1.02 }}
             whileTap={{ scale: 0.98 }}
@@ -201,7 +194,7 @@ export default function ClientPetsPage() {
                   Visita a Domicilio Express
                 </h3>
                 <p className="text-xs text-slate-500 font-semibold mt-0.5">
-                  El veterinario acude a tu casa en vehículo equipado con GPS.
+                  El veterinario acude a tu casa.
                 </p>
               </div>
             </div>
@@ -209,8 +202,7 @@ export default function ClientPetsPage() {
           </motion.div>
         </Link>
 
-        {/* Option 2: Consulta en Clínica */}
-        <Link href="/client/request-service">
+        <Link href={`/client/request-service?petId=${currentPet.id}`}>
           <motion.div
             whileHover={{ scale: 1.02 }}
             whileTap={{ scale: 0.98 }}
@@ -223,7 +215,7 @@ export default function ClientPetsPage() {
                   Consulta Médica en Clínica
                 </h3>
                 <p className="text-xs text-slate-500 font-semibold mt-0.5">
-                  Atención médica presencial en consultorio especializado.
+                  Atención médica presencial.
                 </p>
               </div>
             </div>
@@ -231,8 +223,7 @@ export default function ClientPetsPage() {
           </motion.div>
         </Link>
 
-        {/* Option 3: Baño & Estética */}
-        <Link href="/client/request-service">
+        <Link href={`/client/request-service?petId=${currentPet.id}`}>
           <motion.div
             whileHover={{ scale: 1.02 }}
             whileTap={{ scale: 0.98 }}
@@ -242,10 +233,10 @@ export default function ClientPetsPage() {
               <Icon3D type="bano" size="lg" />
               <div>
                 <h3 className="font-black text-base text-slate-900 group-hover:text-pawsBlue-600 transition-colors">
-                  Baño & Estética Canina/Felina
+                  Baño & Estética
                 </h3>
                 <p className="text-xs text-slate-500 font-semibold mt-0.5">
-                  Secado, corte de uñas, limpieza de oídos y aroma.
+                  Secado, corte de uñas y aroma.
                 </p>
               </div>
             </div>
@@ -253,27 +244,6 @@ export default function ClientPetsPage() {
           </motion.div>
         </Link>
 
-        {/* Option 4: Farmacia & Marketplace */}
-        <Link href="/client/shop">
-          <motion.div
-            whileHover={{ scale: 1.02 }}
-            whileTap={{ scale: 0.98 }}
-            className="bg-white p-4 rounded-2xl border border-pawsBlue-100 shadow-sm flex items-center justify-between cursor-pointer group"
-          >
-            <div className="flex items-center gap-4">
-              <Icon3D type="farmacia" size="lg" />
-              <div>
-                <h3 className="font-black text-base text-slate-900 group-hover:text-pawsBlue-600 transition-colors">
-                  Farmacia & Tienda Veterinaria
-                </h3>
-                <p className="text-xs text-slate-500 font-semibold mt-0.5">
-                  Alimentos de alta gama, desparasitantes y recetas a domicilio.
-                </p>
-              </div>
-            </div>
-            <ChevronRight className="w-5 h-5 text-slate-400 group-hover:text-pawsBlue-500 transition-colors" />
-          </motion.div>
-        </Link>
       </div>
     </div>
   );
