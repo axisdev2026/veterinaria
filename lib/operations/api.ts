@@ -12,11 +12,14 @@ import type {
   PetCarnet,
   PetRecord,
   PrescriptionRecord,
+  DayOfWeek,
   ProductRecord,
   ProfileLite,
   PromotionRecord,
+  ScheduleBlockRecord,
   ServiceCatalogItem,
   StaffMember,
+  StaffScheduleRecord,
   VaccineRecord,
 } from './types';
 
@@ -331,6 +334,77 @@ export async function fetchStaffDirectory(): Promise<StaffMember[]> {
   return unwrap(data as StaffMember[] | null, error, []);
 }
 
+export async function fetchStaffSchedules(): Promise<StaffScheduleRecord[]> {
+  const { data, error } = await supabase()
+    .from('staff_schedules')
+    .select('*')
+    .order('created_at', { ascending: true });
+  return unwrap(data as StaffScheduleRecord[] | null, error, []);
+}
+
+export async function createStaffSchedule(input: {
+  staffId: string;
+  branchId: string;
+  dayOfWeek: DayOfWeek;
+  startTime: string;
+  endTime: string;
+}): Promise<StaffScheduleRecord> {
+  const { data, error } = await supabase()
+    .from('staff_schedules')
+    .insert({
+      staff_id: input.staffId,
+      branch_id: input.branchId,
+      day_of_week: input.dayOfWeek,
+      start_time: input.startTime,
+      end_time: input.endTime,
+      is_working: true,
+    })
+    .select('*')
+    .single();
+  if (error) throw new Error(error.message);
+  return data as StaffScheduleRecord;
+}
+
+export async function deleteStaffSchedule(id: string): Promise<void> {
+  const { error } = await supabase().from('staff_schedules').delete().eq('id', id);
+  if (error) throw new Error(error.message);
+}
+
+export async function fetchScheduleBlocks(): Promise<ScheduleBlockRecord[]> {
+  const { data, error } = await supabase()
+    .from('schedule_blocks')
+    .select('*')
+    .order('block_date', { ascending: true });
+  return unwrap(data as ScheduleBlockRecord[] | null, error, []);
+}
+
+export async function createScheduleBlock(input: {
+  staffId: string;
+  blockDate: string;
+  startTime: string;
+  endTime: string;
+  reason: string | null;
+}): Promise<ScheduleBlockRecord> {
+  const { data, error } = await supabase()
+    .from('schedule_blocks')
+    .insert({
+      staff_id: input.staffId,
+      block_date: input.blockDate,
+      start_time: input.startTime,
+      end_time: input.endTime,
+      reason: input.reason,
+    })
+    .select('*')
+    .single();
+  if (error) throw new Error(error.message);
+  return data as ScheduleBlockRecord;
+}
+
+export async function deleteScheduleBlock(id: string): Promise<void> {
+  const { error } = await supabase().from('schedule_blocks').delete().eq('id', id);
+  if (error) throw new Error(error.message);
+}
+
 export interface ProfileDirectoryItem {
   id: string;
   full_name: string;
@@ -614,6 +688,26 @@ export const WEEKDAY_LABELS: Record<number, string> = {
   6: 'Sáb',
   7: 'Dom',
 };
+
+export const WEEKDAY_FULL_LABELS: Record<string, string> = {
+  monday: 'Lunes',
+  tuesday: 'Martes',
+  wednesday: 'Miércoles',
+  thursday: 'Jueves',
+  friday: 'Viernes',
+  saturday: 'Sábado',
+  sunday: 'Domingo',
+};
+
+export const DAY_OF_WEEK_OPTIONS: { value: DayOfWeek; label: string }[] = [
+  { value: 'monday', label: 'Lunes' },
+  { value: 'tuesday', label: 'Martes' },
+  { value: 'wednesday', label: 'Miércoles' },
+  { value: 'thursday', label: 'Jueves' },
+  { value: 'friday', label: 'Viernes' },
+  { value: 'saturday', label: 'Sábado' },
+  { value: 'sunday', label: 'Domingo' },
+];
 
 export function branchHoursLabel(branch: { open_time?: string | null; close_time?: string | null } | null | undefined): string {
   if (!branch?.open_time || !branch?.close_time) return '';

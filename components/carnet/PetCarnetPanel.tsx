@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createClient } from '@/lib/supabase/client';
 import * as api from '@/lib/operations/api';
 import type { DewormingRecord, PetCarnet, PetRecord, VaccineRecord } from '@/lib/operations/types';
-import { openPetCarnetPdf } from '@/lib/carnet/pdf';
+import { downloadPetCarnetPdf } from '@/lib/carnet/pdf';
 import { Card3D } from '@/components/ui/Card3D';
 import { Button3D } from '@/components/ui/Button3D';
 import { Badge3D } from '@/components/ui/Badge3D';
@@ -144,7 +144,7 @@ export default function PetCarnetPanel({
   }, [carnet]);
 
   const handleDownload = () => {
-    openPetCarnetPdf({
+    downloadPetCarnetPdf({
       pet,
       ownerName,
       ownerPhone,

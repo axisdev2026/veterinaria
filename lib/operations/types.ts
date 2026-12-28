@@ -149,6 +149,36 @@ export interface ServiceCatalogItem {
   icon: string | null;
 }
 
+export type DayOfWeek =
+  | 'monday'
+  | 'tuesday'
+  | 'wednesday'
+  | 'thursday'
+  | 'friday'
+  | 'saturday'
+  | 'sunday';
+
+export interface StaffScheduleRecord {
+  id: string;
+  staff_id: string;
+  branch_id: string;
+  day_of_week: DayOfWeek;
+  start_time: string;
+  end_time: string;
+  is_working: boolean;
+  created_at?: string;
+}
+
+export interface ScheduleBlockRecord {
+  id: string;
+  staff_id: string;
+  block_date: string;
+  start_time: string;
+  end_time: string;
+  reason: string | null;
+  created_at?: string;
+}
+
 export interface StaffMember {
   id: string;
   full_name: string;

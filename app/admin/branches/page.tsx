@@ -9,7 +9,7 @@ import { GoogleMapsProvider } from '@/lib/GoogleMapsContext';
 import BuscadorDireccionMaps, { DireccionCompleta } from '@/components/mapa/BuscadorDireccionMaps';
 import { useOperations } from '@/lib/operations/OperationsContext';
 import * as api from '@/lib/operations/api';
-import type { Branch } from '@/lib/operations/types';
+import type { Branch, DayOfWeek, ScheduleBlockRecord, StaffScheduleRecord } from '@/lib/operations/types';
 import {
   Building2,
   MapPin,
@@ -29,6 +29,8 @@ import {
   AlertCircle,
   Loader2,
   Save,
+  Calendar,
+  Clock,
 } from 'lucide-react';
 
 const ROLE_OPTIONS = [
@@ -70,6 +72,25 @@ function BranchesContent() {
   const [success, setSuccess] = useState<string | null>(null);
   const [busyStaffId, setBusyStaffId] = useState<string | null>(null);
 
+  // Horarios semanales y bloqueos del personal
+  const isManager = ['admin', 'manager'].includes(profile?.role ?? '');
+  const [schedules, setSchedules] = useState<StaffScheduleRecord[]>([]);
+  const [blocks, setBlocks] = useState<ScheduleBlockRecord[]>([]);
+  const [loadingScheduleData, setLoadingScheduleData] = useState(true);
+  const [scheduleSaving, setScheduleSaving] = useState(false);
+  const [scheduleMessage, setScheduleMessage] = useState<string | null>(null);
+  const [scheduleError, setScheduleError] = useState<string | null>(null);
+  const [scheduleStaffId, setScheduleStaffId] = useState('');
+  const [scheduleBranchId, setScheduleBranchId] = useState('');
+  const [scheduleDay, setScheduleDay] = useState<DayOfWeek>('monday');
+  const [scheduleStart, setScheduleStart] = useState('09:00');
+  const [scheduleEnd, setScheduleEnd] = useState('18:00');
+  const [blockStaffId, setBlockStaffId] = useState('');
+  const [blockDate, setBlockDate] = useState(api.todayLocalISO());
+  const [blockStart, setBlockStart] = useState('09:00');
+  const [blockEnd, setBlockEnd] = useState('13:00');
+  const [blockReason, setBlockReason] = useState('');
+
   const loadUsers = async () => {
     try {
       const list = await api.fetchProfilesDirectory();
@@ -81,9 +102,148 @@ function BranchesContent() {
     }
   };
 
+  const loadScheduleData = async () => {
+    try {
+      const [s, b] = await Promise.all([api.fetchStaffSchedules(), api.fetchScheduleBlocks()]);
+      setSchedules(s);
+      setBlocks(b);
+      setScheduleError(null);
+    } catch (err) {
+      setScheduleError(err instanceof Error ? err.message : 'No se pudieron cargar los horarios del personal.');
+    } finally {
+      setLoadingScheduleData(false);
+    }
+  };
+
   useEffect(() => {
     void loadUsers();
   }, []);
+
+  useEffect(() => {
+    if (isManager) void loadScheduleData();
+    else setLoadingScheduleData(false);
+  }, [isManager]);
+
+  const staffMembers = users.filter((u) => ['admin', 'manager', 'vet', 'groomer'].includes(u.role));
+
+  useEffect(() => {
+    if (staffMembers.length === 0) return;
+    if (!scheduleStaffId) setScheduleStaffId(staffMembers[0].id);
+    if (!blockStaffId) setBlockStaffId(staffMembers[0].id);
+  }, [staffMembers, scheduleStaffId, blockStaffId]);
+
+  useEffect(() => {
+    if (!scheduleBranchId && branches.length > 0) setScheduleBranchId(branches[0].id);
+  }, [branches, scheduleBranchId]);
+
+  const staffName = (id: string) => users.find((u) => u.id === id)?.full_name ?? 'Personal';
+  const branchName = (id: string) => branches.find((b) => b.id === id)?.name ?? 'Sucursal';
+
+  const sortedSchedules = [...schedules].sort((a, b) => {
+    const byStaff = staffName(a.staff_id).localeCompare(staffName(b.staff_id));
+    if (byStaff !== 0) return byStaff;
+    const order = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
+    return order.indexOf(a.day_of_week) - order.indexOf(b.day_of_week);
+  });
+
+  const handleAddSchedule = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setScheduleMessage(null);
+    setScheduleError(null);
+    if (!scheduleStaffId || !scheduleBranchId) {
+      setScheduleError('Selecciona un integrante del personal y una sucursal.');
+      return;
+    }
+    if (scheduleEnd <= scheduleStart) {
+      setScheduleError('La hora de fin debe ser posterior a la hora de inicio.');
+      return;
+    }
+    const overlaps = schedules.some(
+      (s) =>
+        s.staff_id === scheduleStaffId &&
+        s.branch_id === scheduleBranchId &&
+        s.day_of_week === scheduleDay &&
+        s.start_time < scheduleEnd &&
+        s.end_time > scheduleStart
+    );
+    if (overlaps) {
+      setScheduleError('Ya existe un horario que se cruza con ese día y rango de horas.');
+      return;
+    }
+    setScheduleSaving(true);
+    try {
+      await api.createStaffSchedule({
+        staffId: scheduleStaffId,
+        branchId: scheduleBranchId,
+        dayOfWeek: scheduleDay,
+        startTime: scheduleStart,
+        endTime: scheduleEnd,
+      });
+      setScheduleMessage('Horario agregado al profesional.');
+      await loadScheduleData();
+    } catch (err) {
+      setScheduleError(err instanceof Error ? err.message : 'No se pudo guardar el horario.');
+    } finally {
+      setScheduleSaving(false);
+    }
+  };
+
+  const handleDeleteSchedule = async (id: string) => {
+    if (!window.confirm('¿Eliminar este horario del profesional?')) return;
+    setScheduleMessage(null);
+    setScheduleError(null);
+    try {
+      await api.deleteStaffSchedule(id);
+      setScheduleMessage('Horario eliminado.');
+      await loadScheduleData();
+    } catch (err) {
+      setScheduleError(err instanceof Error ? err.message : 'No se pudo eliminar el horario.');
+    }
+  };
+
+  const handleAddBlock = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setScheduleMessage(null);
+    setScheduleError(null);
+    if (!blockStaffId || !blockDate) {
+      setScheduleError('Selecciona un integrante del personal y una fecha para el bloqueo.');
+      return;
+    }
+    if (blockEnd <= blockStart) {
+      setScheduleError('La hora de fin del bloqueo debe ser posterior a la de inicio.');
+      return;
+    }
+    setScheduleSaving(true);
+    try {
+      await api.createScheduleBlock({
+        staffId: blockStaffId,
+        blockDate,
+        startTime: blockStart,
+        endTime: blockEnd,
+        reason: blockReason.trim() || null,
+      });
+      setScheduleMessage('Bloqueo registrado.');
+      setBlockReason('');
+      await loadScheduleData();
+    } catch (err) {
+      setScheduleError(err instanceof Error ? err.message : 'No se pudo guardar el bloqueo.');
+    } finally {
+      setScheduleSaving(false);
+    }
+  };
+
+  const handleDeleteBlock = async (id: string) => {
+    if (!window.confirm('¿Eliminar este bloqueo de agenda?')) return;
+    setScheduleMessage(null);
+    setScheduleError(null);
+    try {
+      await api.deleteScheduleBlock(id);
+      setScheduleMessage('Bloqueo eliminado.');
+      await loadScheduleData();
+    } catch (err) {
+      setScheduleError(err instanceof Error ? err.message : 'No se pudo eliminar el bloqueo.');
+    }
+  };
 
   const openNew = () => {
     setEditing(null);
@@ -504,6 +664,252 @@ function BranchesContent() {
               </div>
             ))}
           </div>
+        )}
+      </Card3D>
+
+      {/* Horarios semanales y bloqueos del personal */}
+      <Card3D interactive={false} className="bg-white border-2 border-slate-100 p-5">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 mb-4">
+          <div>
+            <h2 className="text-sm font-black text-slate-900 flex items-center gap-2">
+              <Calendar className="w-4 h-4 text-pawsBlue-500" /> Horarios y bloqueos del personal
+            </h2>
+            <p className="text-[10px] font-semibold text-slate-500 mt-0.5">
+              Define los días/horas de cada profesional y sus ausencias; la disponibilidad de citas los respeta automáticamente.
+            </p>
+          </div>
+        </div>
+
+        {!isManager ? (
+          <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3 text-[11px] font-bold text-slate-500">
+            Solo administradores y gerentes pueden configurar horarios y bloqueos del personal.
+          </div>
+        ) : (
+          <>
+            {scheduleError && (
+              <div className="mb-3 bg-rose-50 border border-rose-200 text-rose-700 rounded-2xl p-3 text-xs font-bold flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" /> {scheduleError}
+              </div>
+            )}
+            {scheduleMessage && (
+              <div className="mb-3 bg-emerald-50 border border-emerald-200 text-emerald-700 rounded-2xl p-3 text-xs font-bold flex items-start gap-2">
+                <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" /> {scheduleMessage}
+              </div>
+            )}
+
+            <div className="mb-4 bg-pawsBlue-50/60 border border-pawsBlue-100 rounded-2xl p-3 text-[10px] font-semibold text-slate-600">
+              Si un integrante no tiene horarios configurados, se considera disponible durante todo el horario de la sucursal.
+              En cuanto agregues al menos un horario, solo estará disponible en los días y horas que registres aquí.
+            </div>
+
+            <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
+              {/* Weekly schedules */}
+              <div className="flex flex-col gap-3">
+                <p className="text-[10px] font-black uppercase tracking-wider text-pawsBlue-600 flex items-center gap-1.5">
+                  <Clock className="w-3.5 h-3.5" /> Horario semanal
+                </p>
+
+                <form onSubmit={handleAddSchedule} className="bg-slate-50/70 border border-slate-100 rounded-2xl p-3 flex flex-col gap-2.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <select
+                      value={scheduleStaffId}
+                      onChange={(e) => setScheduleStaffId(e.target.value)}
+                      className="rounded-xl border border-slate-200 bg-white p-2.5 text-[11px] font-bold text-slate-800"
+                    >
+                      {staffMembers.length === 0 && <option value="">Sin personal clínico</option>}
+                      {staffMembers.map((s) => (
+                        <option key={s.id} value={s.id}>{s.full_name} ({api.roleLabel(s.role)})</option>
+                      ))}
+                    </select>
+                    <select
+                      value={scheduleBranchId}
+                      onChange={(e) => setScheduleBranchId(e.target.value)}
+                      className="rounded-xl border border-slate-200 bg-white p-2.5 text-[11px] font-bold text-slate-800"
+                    >
+                      {branches.length === 0 && <option value="">Sin sucursales</option>}
+                      {branches.map((b) => (
+                        <option key={b.id} value={b.id}>{b.name}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2">
+                    <select
+                      value={scheduleDay}
+                      onChange={(e) => setScheduleDay(e.target.value as DayOfWeek)}
+                      className="rounded-xl border border-slate-200 bg-white p-2.5 text-[11px] font-bold text-slate-800"
+                    >
+                      {api.DAY_OF_WEEK_OPTIONS.map((d) => (
+                        <option key={d.value} value={d.value}>{d.label}</option>
+                      ))}
+                    </select>
+                    <input
+                      type="time"
+                      value={scheduleStart}
+                      onChange={(e) => setScheduleStart(e.target.value)}
+                      className="rounded-xl border border-slate-200 bg-white p-2.5 text-[11px] font-black text-slate-800"
+                    />
+                    <input
+                      type="time"
+                      value={scheduleEnd}
+                      onChange={(e) => setScheduleEnd(e.target.value)}
+                      className="rounded-xl border border-slate-200 bg-white p-2.5 text-[11px] font-black text-slate-800"
+                    />
+                  </div>
+                  <div className="flex justify-end">
+                    <Button3D
+                      type="submit"
+                      variant="blue"
+                      size="sm"
+                      disabled={scheduleSaving || staffMembers.length === 0 || branches.length === 0}
+                      icon={scheduleSaving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}
+                    >
+                      Agregar horario
+                    </Button3D>
+                  </div>
+                </form>
+
+                {loadingScheduleData ? (
+                  <div className="flex items-center justify-center gap-2 py-5 text-slate-400">
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span className="text-[10px] font-black uppercase">Cargando horarios...</span>
+                  </div>
+                ) : sortedSchedules.length === 0 ? (
+                  <p className="text-[11px] font-semibold text-slate-400 bg-white border border-dashed border-slate-200 rounded-2xl p-4 text-center">
+                    Aún no hay horarios semanales configurados.
+                  </p>
+                ) : (
+                  <div className="flex flex-col gap-1.5 max-h-[280px] overflow-y-auto pr-1">
+                    {sortedSchedules.map((s) => (
+                      <div key={s.id} className="flex items-center gap-2 bg-white border border-slate-100 rounded-2xl p-2.5">
+                        <div className="w-8 h-8 rounded-xl bg-pawsBlue-50 text-pawsBlue-600 flex items-center justify-center shrink-0">
+                          <Clock className="w-4 h-4" />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-[11px] font-black text-slate-900 truncate">
+                            {staffName(s.staff_id)} · {api.WEEKDAY_FULL_LABELS[s.day_of_week] ?? s.day_of_week}
+                          </p>
+                          <p className="text-[10px] font-bold text-slate-500">
+                            {api.formatTime(s.start_time)} – {api.formatTime(s.end_time)} · {branchName(s.branch_id)}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => void handleDeleteSchedule(s.id)}
+                          className="w-7 h-7 rounded-lg bg-rose-50 text-rose-500 flex items-center justify-center shrink-0"
+                          title="Eliminar horario"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Schedule blocks */}
+              <div className="flex flex-col gap-3">
+                <p className="text-[10px] font-black uppercase tracking-wider text-amber-600 flex items-center gap-1.5">
+                  <Calendar className="w-3.5 h-3.5" /> Bloqueos y ausencias
+                </p>
+
+                <form onSubmit={handleAddBlock} className="bg-amber-50/40 border border-amber-100 rounded-2xl p-3 flex flex-col gap-2.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <select
+                      value={blockStaffId}
+                      onChange={(e) => setBlockStaffId(e.target.value)}
+                      className="rounded-xl border border-amber-100 bg-white p-2.5 text-[11px] font-bold text-slate-800"
+                    >
+                      {staffMembers.length === 0 && <option value="">Sin personal clínico</option>}
+                      {staffMembers.map((s) => (
+                        <option key={s.id} value={s.id}>{s.full_name}</option>
+                      ))}
+                    </select>
+                    <input
+                      type="date"
+                      value={blockDate}
+                      onChange={(e) => setBlockDate(e.target.value)}
+                      className="rounded-xl border border-amber-100 bg-white p-2.5 text-[11px] font-black text-slate-800"
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <label className="flex flex-col gap-1 text-[9px] font-black uppercase text-slate-500">
+                      Desde
+                      <input
+                        type="time"
+                        value={blockStart}
+                        onChange={(e) => setBlockStart(e.target.value)}
+                        className="rounded-xl border border-amber-100 bg-white p-2.5 text-[11px] font-black text-slate-800"
+                      />
+                    </label>
+                    <label className="flex flex-col gap-1 text-[9px] font-black uppercase text-slate-500">
+                      Hasta
+                      <input
+                        type="time"
+                        value={blockEnd}
+                        onChange={(e) => setBlockEnd(e.target.value)}
+                        className="rounded-xl border border-amber-100 bg-white p-2.5 text-[11px] font-black text-slate-800"
+                      />
+                    </label>
+                  </div>
+                  <input
+                    placeholder="Motivo (ej. Vacaciones, comida, permiso)"
+                    value={blockReason}
+                    onChange={(e) => setBlockReason(e.target.value)}
+                    className="rounded-xl border border-amber-100 bg-white p-2.5 text-[11px] font-semibold text-slate-800"
+                  />
+                  <div className="flex justify-end">
+                    <Button3D
+                      type="submit"
+                      variant="amber"
+                      size="sm"
+                      disabled={scheduleSaving || staffMembers.length === 0}
+                      icon={scheduleSaving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}
+                    >
+                      Agregar bloqueo
+                    </Button3D>
+                  </div>
+                </form>
+
+                {loadingScheduleData ? (
+                  <div className="flex items-center justify-center gap-2 py-5 text-slate-400">
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span className="text-[10px] font-black uppercase">Cargando bloqueos...</span>
+                  </div>
+                ) : blocks.length === 0 ? (
+                  <p className="text-[11px] font-semibold text-slate-400 bg-white border border-dashed border-slate-200 rounded-2xl p-4 text-center">
+                    Sin bloqueos registrados.
+                  </p>
+                ) : (
+                  <div className="flex flex-col gap-1.5 max-h-[280px] overflow-y-auto pr-1">
+                    {blocks.map((b) => (
+                      <div key={b.id} className="flex items-center gap-2 bg-white border border-slate-100 rounded-2xl p-2.5">
+                        <div className="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+                          <Calendar className="w-4 h-4" />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-[11px] font-black text-slate-900 truncate">
+                            {staffName(b.staff_id)} · {api.formatDateShort(b.block_date)}
+                          </p>
+                          <p className="text-[10px] font-bold text-slate-500">
+                            {api.formatTime(b.start_time)} – {api.formatTime(b.end_time)}
+                            {b.reason ? ` · ${b.reason}` : ''}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => void handleDeleteBlock(b.id)}
+                          className="w-7 h-7 rounded-lg bg-rose-50 text-rose-500 flex items-center justify-center shrink-0"
+                          title="Eliminar bloqueo"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </>
         )}
       </Card3D>
     </div>

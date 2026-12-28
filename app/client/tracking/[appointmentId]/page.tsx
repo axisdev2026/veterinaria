@@ -395,6 +395,9 @@ function TrackingContent() {
 
         {canCancel && (
           <div className="flex flex-col gap-2">
+            <p className="text-[10px] font-semibold text-slate-500 bg-slate-50 border border-slate-200 rounded-2xl px-3 py-2">
+              Puedes reprogramar o cancelar esta cita hasta 2 horas antes del horario agendado.
+            </p>
             <Button3D
               variant="outline"
               size="sm"
