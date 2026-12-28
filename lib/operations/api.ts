@@ -30,7 +30,7 @@ export async function fetchMyProfile(): Promise<ProfileLite | null> {
   if (!user) return null;
   const { data, error } = await client
     .from('profiles')
-    .select('id, role, full_name, email, phone, address, avatar_url, onboarding_completed, vehicle_model, license_plate, branch_id')
+    .select('id, role, full_name, email, phone, address, avatar_url, onboarding_completed, vehicle_model, license_plate, branch_id, lat, lng')
     .eq('id', user.id)
     .maybeSingle();
   if (error) throw new Error(error.message);
@@ -59,9 +59,177 @@ export async function fetchServices(): Promise<ServiceCatalogItem[]> {
   return unwrap(data as ServiceCatalogItem[] | null, error, []);
 }
 
+export interface SaleRecord {
+  id: string;
+  branch_id: string;
+  client_id: string | null;
+  staff_id: string | null;
+  total_amount: number;
+  subtotal: number;
+  tax_amount: number;
+  payment_method: string;
+  notes: string | null;
+  created_at: string;
+}
+
+export async function fetchSales(): Promise<SaleRecord[]> {
+  const { data, error } = await supabase()
+    .from('sales')
+    .select('*')
+    .order('created_at', { ascending: false })
+    .limit(100);
+  return unwrap(data as SaleRecord[] | null, error, []);
+}
+
+export async function createSale(input: {
+  branchId: string;
+  productName: string;
+  quantity: number;
+  subtotal: number;
+  taxAmount: number;
+  total: number;
+  paymentMethod: string;
+}): Promise<SaleRecord> {
+  const client = supabase();
+  const {
+    data: { user },
+  } = await client.auth.getUser();
+  const { data, error } = await client
+    .from('sales')
+    .insert({
+      branch_id: input.branchId,
+      staff_id: user?.id ?? null,
+      subtotal: input.subtotal,
+      tax_amount: input.taxAmount,
+      total_amount: input.total,
+      payment_method: input.paymentMethod,
+      notes: `${input.quantity}x ${input.productName}`,
+    })
+    .select('*')
+    .single();
+  if (error) throw new Error(error.message);
+  return data as SaleRecord;
+}
+
+export async function updateProductStock(productId: string, stock: number): Promise<void> {
+  const { error } = await supabase().from('products').update({ stock }).eq('id', productId);
+  if (error) throw new Error(error.message);
+}
+
+export async function createProduct(input: {
+  branchId: string;
+  name: string;
+  description: string | null;
+  category: string;
+  price: number;
+  costPrice: number | null;
+  stock: number;
+}): Promise<ProductRecord> {
+  const { data, error } = await supabase()
+    .from('products')
+    .insert({
+      branch_id: input.branchId,
+      name: input.name,
+      description: input.description,
+      category: input.category,
+      price: input.price,
+      cost_price: input.costPrice,
+      stock: input.stock,
+      is_active: true,
+    })
+    .select('*')
+    .single();
+  if (error) throw new Error(error.message);
+  return data as ProductRecord;
+}
+
+export async function createBranch(input: {
+  name: string;
+  address: string;
+  phone: string | null;
+  lat: number | null;
+  lng: number | null;
+  manager_name: string | null;
+}): Promise<Branch> {
+  const { data, error } = await supabase()
+    .from('branches')
+    .insert({ ...input, is_active: true })
+    .select('*')
+    .single();
+  if (error) throw new Error(error.message);
+  return data as Branch;
+}
+
+export async function updateBranch(
+  id: string,
+  patch: Partial<Pick<Branch, 'name' | 'address' | 'phone' | 'lat' | 'lng' | 'manager_name' | 'is_active'>>
+): Promise<void> {
+  const { error } = await supabase().from('branches').update(patch).eq('id', id);
+  if (error) throw new Error(error.message);
+}
+
+export async function deleteBranch(id: string): Promise<void> {
+  const { error } = await supabase().from('branches').delete().eq('id', id);
+  if (error) throw new Error(error.message);
+}
+
+export async function updateStaffProfile(
+  id: string,
+  patch: { role?: string; branch_id?: string | null }
+): Promise<void> {
+  const { error } = await supabase().from('profiles').update(patch).eq('id', id);
+  if (error) throw new Error(error.message);
+}
+
 export async function fetchStaffDirectory(): Promise<StaffMember[]> {
   const { data, error } = await supabase().rpc('get_staff_directory');
   return unwrap(data as StaffMember[] | null, error, []);
+}
+
+export interface ProfileDirectoryItem {
+  id: string;
+  full_name: string;
+  email: string;
+  phone: string | null;
+  role: string;
+  branch_id: string | null;
+  avatar_url: string | null;
+}
+
+export async function fetchProfilesDirectory(): Promise<ProfileDirectoryItem[]> {
+  const { data, error } = await supabase()
+    .from('profiles')
+    .select('id, full_name, email, phone, role, branch_id, avatar_url')
+    .order('full_name');
+  return unwrap(data as ProfileDirectoryItem[] | null, error, []);
+}
+
+export async function createPet(input: {
+  ownerId: string;
+  name: string;
+  species: string;
+  breed: string | null;
+  age: number | null;
+  weight: number | null;
+  allergies: string[] | null;
+  medicalNotes: string | null;
+}): Promise<PetRecord> {
+  const { data, error } = await supabase()
+    .from('pets')
+    .insert({
+      owner_id: input.ownerId,
+      name: input.name,
+      species: input.species,
+      breed: input.breed,
+      age: input.age,
+      weight: input.weight,
+      allergies: input.allergies,
+      medical_notes: input.medicalNotes,
+    })
+    .select('*')
+    .single();
+  if (error) throw new Error(error.message);
+  return data as PetRecord;
 }
 
 export async function createAppointment(input: CreateAppointmentInput): Promise<string> {
@@ -162,20 +330,42 @@ export async function fetchPromotions(): Promise<PromotionRecord[]> {
   return unwrap(data as PromotionRecord[] | null, error, []);
 }
 
-export async function fetchConsultations(petId?: string): Promise<ConsultationRecord[]> {
-  let query = supabase()
-    .from('consultations')
-    .select('*, vet:profiles(full_name, avatar_url)')
-    .order('date', { ascending: false });
-  if (petId) query = query.eq('pet_id', petId);
-  const { data, error } = await query;
+export async function createPromotion(input: {
+  title: string;
+  description: string | null;
+  imageUrl: string | null;
+  targetCategory: string | null;
+  discount: number | null;
+}): Promise<void> {
+  const { error } = await supabase().from('promotional_banners').insert({
+    title: input.title,
+    description: input.description,
+    image_url: input.imageUrl,
+    target_service_category: input.targetCategory,
+    discount_percentage: input.discount,
+    is_active: true,
+  });
   if (error) throw new Error(error.message);
-  type Row = ConsultationRecord & { vet?: { full_name?: string | null; avatar_url?: string | null } | null };
-  return ((data as Row[] | null) ?? []).map((row) => ({
-    ...row,
-    vet_name: row.vet?.full_name ?? null,
-    vet_photo: row.vet?.avatar_url ?? null,
-  }));
+}
+
+export async function updatePromotion(
+  id: string,
+  patch: Partial<Pick<PromotionRecord, 'title' | 'description' | 'image_url' | 'target_service_category' | 'discount_percentage' | 'is_active'>>
+): Promise<void> {
+  const { error } = await supabase().from('promotional_banners').update(patch).eq('id', id);
+  if (error) throw new Error(error.message);
+}
+
+export async function deletePromotion(id: string): Promise<void> {
+  const { error } = await supabase().from('promotional_banners').delete().eq('id', id);
+  if (error) throw new Error(error.message);
+}
+
+export async function fetchConsultations(petId?: string): Promise<ConsultationRecord[]> {
+  const { data, error } = await supabase().rpc('get_consultations_feed', {
+    p_pet_id: petId ?? null,
+  });
+  return unwrap(data as ConsultationRecord[] | null, error, []);
 }
 
 export async function fetchPrescriptions(petId?: string): Promise<PrescriptionRecord[]> {

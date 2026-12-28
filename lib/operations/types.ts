@@ -241,6 +241,8 @@ export interface ProfileLite {
   vehicle_model: string | null;
   license_plate: string | null;
   branch_id: string | null;
+  lat?: number | null;
+  lng?: number | null;
 }
 
 export interface CreateAppointmentInput {

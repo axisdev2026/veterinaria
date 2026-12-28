@@ -100,9 +100,35 @@ export default function AuthPage() {
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    if (params.get('error') === 'oauth') {
-      setErrorMsg('No se pudo completar el inicio de sesión con el proveedor. Intenta de nuevo.');
+    const error = params.get('error');
+    const detail = (params.get('detail') || params.get('error_description') || '').trim();
+    if (!error) return;
+
+    const normalized = detail.toLowerCase();
+    if (normalized.includes('access_denied') || error === 'access_denied') {
+      setErrorMsg('Cancelaste el inicio de sesión con Google o tu cuenta no está autorizada para entrar a la app.');
+      return;
     }
+    if (
+      normalized.includes('redirect') ||
+      normalized.includes('code verifier') ||
+      normalized.includes('flow state') ||
+      normalized.includes('auth code')
+    ) {
+      setErrorMsg(
+        'No se pudo completar el inicio de sesión con Google (la sesión expiró o cambió la dirección del sitio). Intenta de nuevo.'
+      );
+      return;
+    }
+    if (error === 'oauth') {
+      setErrorMsg(
+        detail
+          ? `No se pudo completar el inicio de sesión con Google: ${detail}`
+          : 'No se pudo completar el inicio de sesión con Google. Intenta de nuevo.'
+      );
+      return;
+    }
+    setErrorMsg(detail || 'No se pudo completar el inicio de sesión. Intenta de nuevo.');
   }, []);
 
   const getNextPath = () => safeNextPath(new URLSearchParams(window.location.search).get('next'));
@@ -231,6 +257,13 @@ export default function AuthPage() {
               <span>Continuar con Gmail / Google</span>
             </button>
 
+            {errorMsg && (
+              <p className="text-xs font-bold text-rose-500 text-center leading-snug" role="alert">{errorMsg}</p>
+            )}
+            {infoMsg && (
+              <p className="text-xs font-bold text-emerald-600 text-center" role="status">{infoMsg}</p>
+            )}
+
           </div>
 
           <div className="flex items-center gap-3 my-1">
@@ -260,13 +293,6 @@ export default function AuthPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
             />
-
-            {errorMsg && (
-              <p className="text-xs font-bold text-rose-500 text-center" role="alert">{errorMsg}</p>
-            )}
-            {infoMsg && (
-              <p className="text-xs font-bold text-emerald-600 text-center" role="status">{infoMsg}</p>
-            )}
 
             <Button3D
               variant="rappi"

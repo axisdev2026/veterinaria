@@ -1,7 +1,11 @@
 import { createClient } from '@/lib/supabase/client';
 
-const MAX_DIMENSION = 1200;
-const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 MB antes de comprimir
+/**
+ * Todas las imágenes se guardan estandarizadas en formato cuadrado 1:1.
+ * Así se ven igual en web, PWA y una futura app nativa, sin franjas ni recortes raros.
+ */
+const OUTPUT_SIZE = 1024;
+const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 MB antes de procesar
 
 function loadImage(file: File): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -19,18 +23,34 @@ function loadImage(file: File): Promise<HTMLImageElement> {
   });
 }
 
-async function compressImage(file: File): Promise<Blob> {
+async function toSquareJpeg(file: File): Promise<Blob> {
   const img = await loadImage(file);
-  const scale = Math.min(1, MAX_DIMENSION / Math.max(img.width, img.height));
+  const width = img.naturalWidth || img.width;
+  const height = img.naturalHeight || img.height;
+  if (!width || !height) {
+    throw new Error('La imagen no es válida.');
+  }
+
+  // Recorte cuadrado centrado sobre la imagen original (sin deformarla).
+  const side = Math.min(width, height);
+  const sx = (width - side) / 2;
+  const sy = (height - side) / 2;
+
   const canvas = document.createElement('canvas');
-  canvas.width = Math.max(1, Math.round(img.width * scale));
-  canvas.height = Math.max(1, Math.round(img.height * scale));
+  canvas.width = OUTPUT_SIZE;
+  canvas.height = OUTPUT_SIZE;
 
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('No se pudo procesar la imagen.');
-  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
 
-  const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.85));
+  // Fondo blanco para PNG/WEBP con transparencia.
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, OUTPUT_SIZE, OUTPUT_SIZE);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(img, sx, sy, side, side, 0, 0, OUTPUT_SIZE, OUTPUT_SIZE);
+
+  const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.86));
   if (!blob) throw new Error('No se pudo comprimir la imagen.');
   return blob;
 }
@@ -51,7 +71,7 @@ export async function uploadImage({
     throw new Error('La imagen es demasiado grande. Máximo 10 MB.');
   }
 
-  const blob = await compressImage(file);
+  const blob = await toSquareJpeg(file);
   const supabase = createClient();
   const path = `${userId}/${kind}-${Date.now()}.jpg`;
 

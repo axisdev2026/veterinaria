@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Card3D } from '@/components/ui/Card3D';
 import { Button3D } from '@/components/ui/Button3D';
 import { Badge3D } from '@/components/ui/Badge3D';
+import { PetImage } from '@/components/ui/PetImage';
 import { GoogleMapsProvider } from '@/lib/GoogleMapsContext';
 import { useOperations } from '@/lib/operations/OperationsContext';
 import * as api from '@/lib/operations/api';
@@ -105,7 +106,11 @@ function RequestServiceContent() {
 
   useEffect(() => {
     if (profile?.address && !addressInfo.formatted_address) {
-      setAddressInfo({ formatted_address: profile.address });
+      setAddressInfo({
+        formatted_address: profile.address,
+        lat: profile.lat ?? undefined,
+        lng: profile.lng ?? undefined,
+      });
     }
   }, [profile, addressInfo.formatted_address]);
 
@@ -247,14 +252,13 @@ function RequestServiceContent() {
                 selectedPetId === pet.id ? 'bg-pawsBlue-50 border-pawsBlue-500' : 'bg-white border-slate-100'
               }`}
             >
-              {pet.photo_url ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={pet.photo_url} alt={pet.name} className="w-14 h-14 rounded-2xl object-cover" />
-              ) : (
-                <div className="w-14 h-14 rounded-2xl bg-pawsBlue-100 flex items-center justify-center">
-                  <Dog className="w-6 h-6 text-pawsBlue-500" />
-                </div>
-              )}
+              <PetImage
+                src={pet.photo_url}
+                alt={pet.name}
+                className="w-14 h-14 rounded-2xl"
+                iconClassName="w-6 h-6 text-pawsBlue-500"
+                fallbackClassName="bg-pawsBlue-100"
+              />
               <div className="flex-1 min-w-0">
                 <p className="font-black text-sm text-slate-900">{pet.name}</p>
                 <p className="text-[11px] font-bold text-slate-500">

@@ -120,9 +120,9 @@ function PhotoPicker({
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center gap-4 bg-[#F6F6F8] p-3.5 rounded-3xl border border-slate-200/80">
-        <div className="w-20 h-20 rounded-2xl overflow-hidden bg-white border-2 border-black flex items-center justify-center shrink-0 shadow-sm">
+        <div className="w-24 h-24 aspect-square rounded-3xl overflow-hidden bg-white border-2 border-black flex items-center justify-center shrink-0 shadow-sm">
           {previewUrl ? (
-            <img src={previewUrl} alt={label} className="w-full h-full object-cover" />
+            <img src={previewUrl} alt={label} className="w-full h-full object-cover object-center" />
           ) : (
             <span className="text-slate-400">{fallbackIcon}</span>
           )}
@@ -576,7 +576,7 @@ function OnboardingContent() {
         {/* Uber 2027 Step Progress Header */}
         <div className="flex items-center justify-between gap-3 px-1">
           <div className="flex items-center gap-2">
-            <Badge3D variant="dark" icon={<Sparkles className="w-3.5 h-3.5 text-amber-400" />}>
+            <Badge3D variant="slate" icon={<Sparkles className="w-3.5 h-3.5 text-amber-400" />}>
               Paso {step} de 2
             </Badge3D>
             <span className="text-xs font-black text-slate-950 uppercase tracking-wide">
@@ -611,7 +611,7 @@ function OnboardingContent() {
             <form onSubmit={handleGoToPet} className="flex flex-col gap-5">
               <PhotoPicker
                 label="Fotografía del cliente"
-                hint="Tómate una foto o sube una donde se vea tu rostro."
+                hint="Tómate una foto o sube una donde se vea tu rostro. Se adapta a formato cuadrado 1:1."
                 previewUrl={clientPhotoPreview || existingAvatarUrl}
                 onSelect={handleSelectClientPhoto}
                 onClear={handleClearClientPhoto}
@@ -795,7 +795,7 @@ function OnboardingContent() {
             <form onSubmit={handleFinishOnboarding} className="flex flex-col gap-5">
               <PhotoPicker
                 label="Fotografía de la mascota"
-                hint="Sube una foto clara de tu mascota o tómale una."
+                hint="Sube una foto clara de tu mascota o tómale una. Se adapta automáticamente a formato cuadrado 1:1."
                 previewUrl={petPhotoPreview}
                 onSelect={handleSelectPetPhoto}
                 onClear={handleClearPetPhoto}

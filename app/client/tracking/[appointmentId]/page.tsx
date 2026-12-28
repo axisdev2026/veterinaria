@@ -6,6 +6,7 @@ import { useParams } from 'next/navigation';
 import { GoogleMapsProvider } from '@/lib/GoogleMapsContext';
 import { Marker } from '@react-google-maps/api';
 import MapaBase from '@/components/mapa/MapaBase';
+import { PetImage } from '@/components/ui/PetImage';
 import { Button3D } from '@/components/ui/Button3D';
 import { useOperations } from '@/lib/operations/OperationsContext';
 import * as api from '@/lib/operations/api';
@@ -253,14 +254,7 @@ function TrackingContent() {
         <div className="bg-white rounded-3xl border-2 border-slate-100 p-4 flex flex-col gap-2.5">
           <p className="text-[10px] font-black uppercase tracking-wider text-slate-400">Detalle de la cita</p>
           <div className="flex items-center gap-3">
-            {appointment.pet_photo ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={appointment.pet_photo} alt={appointment.pet_name ?? ''} className="w-11 h-11 rounded-2xl object-cover" />
-            ) : (
-              <div className="w-11 h-11 rounded-2xl bg-pawsBlue-50 flex items-center justify-center">
-                <Dog className="w-5 h-5 text-pawsBlue-500" />
-              </div>
-            )}
+            <PetImage src={appointment.pet_photo} alt={appointment.pet_name ?? 'Mascota'} className="w-11 h-11 rounded-2xl" />
             <div>
               <p className="font-black text-xs text-slate-900">{appointment.pet_name}</p>
               <p className="text-[10px] font-bold text-slate-500">{appointment.service_summary}</p>

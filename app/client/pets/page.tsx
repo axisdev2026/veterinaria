@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Card3D } from '@/components/ui/Card3D';
 import { Button3D } from '@/components/ui/Button3D';
 import { Badge3D } from '@/components/ui/Badge3D';
+import { PetImage } from '@/components/ui/PetImage';
 import { useOperations } from '@/lib/operations/OperationsContext';
 import * as api from '@/lib/operations/api';
 import {
@@ -150,31 +151,26 @@ export default function ClientPetsPage() {
           </Link>
         </Card3D>
       ) : (
-        <div className="flex gap-3 overflow-x-auto pb-1 -mx-1 px-1">
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
           {pets.map((pet) => {
             const isSelected = selectedPet?.id === pet.id;
             return (
               <button
                 key={pet.id}
                 onClick={() => setSelectedPetId(pet.id)}
-                className={`min-w-[150px] flex-1 rounded-3xl p-3 border-2 text-left transition-all ${
+                className={`w-full rounded-3xl p-3 border-2 text-left transition-all ${
                   isSelected
                     ? 'bg-pawsBlue-500 text-white border-pawsBlue-600 shadow-btn-paws'
-                    : 'bg-white text-slate-800 border-slate-100'
+                    : 'bg-white text-slate-800 border-slate-100 hover:border-pawsBlue-200'
                 }`}
               >
-                {pet.photo_url ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={pet.photo_url}
-                    alt={pet.name}
-                    className="w-full h-24 object-cover rounded-2xl mb-2"
-                  />
-                ) : (
-                  <div className={`w-full h-24 rounded-2xl mb-2 flex items-center justify-center ${isSelected ? 'bg-white/20' : 'bg-pawsBlue-50'}`}>
-                    <Dog className={`w-9 h-9 ${isSelected ? 'text-white' : 'text-pawsBlue-400'}`} />
-                  </div>
-                )}
+                <PetImage
+                  src={pet.photo_url}
+                  alt={pet.name}
+                  className="w-full aspect-square rounded-2xl mb-2.5"
+                  iconClassName={`w-12 h-12 ${isSelected ? 'text-white' : 'text-pawsBlue-400'}`}
+                  fallbackClassName={isSelected ? 'bg-white/20' : 'bg-pawsBlue-50'}
+                />
                 <p className="font-black text-sm truncate">{pet.name}</p>
                 <p className={`text-[10px] font-bold truncate ${isSelected ? 'text-sky-100' : 'text-slate-500'}`}>
                   {api.speciesLabel(pet.species)}{pet.breed ? ` · ${pet.breed}` : ''}
@@ -250,14 +246,12 @@ export default function ClientPetsPage() {
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="flex items-center gap-3 min-w-0">
-                  {appt.pet_photo ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={appt.pet_photo} alt={appt.pet_name ?? 'Mascota'} className="w-11 h-11 rounded-2xl object-cover shrink-0" />
-                  ) : (
-                    <div className="w-11 h-11 rounded-2xl bg-pawsBlue-50 flex items-center justify-center shrink-0">
-                      <Dog className="w-5 h-5 text-pawsBlue-500" />
-                    </div>
-                  )}
+                  <PetImage
+                    src={appt.pet_photo}
+                    alt={appt.pet_name ?? 'Mascota'}
+                    className="w-11 h-11 rounded-2xl"
+                    iconClassName="w-5 h-5"
+                  />
                   <div className="min-w-0">
                     <p className="font-black text-sm text-slate-900 truncate">
                       {appt.pet_name ?? 'Mascota'} · {appt.service_summary ?? 'Servicio'}

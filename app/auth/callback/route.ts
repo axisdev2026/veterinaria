@@ -3,24 +3,45 @@ import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { resolvePostAuthPath, safeNextPath, type ProfileAccessState } from '@/lib/auth/roles';
 
+function sanitizeDetail(value: string | null | undefined): string {
+  if (!value) return '';
+  return value.replace(/\s+/g, ' ').trim().slice(0, 180);
+}
+
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get('code');
+  const oauthError = searchParams.get('error');
+  const oauthErrorDescription = searchParams.get('error_description');
   const cookieStore = cookies();
   const nextFromCookie = cookieStore.get('oauth_next')?.value;
   const next =
     safeNextPath(searchParams.get('next')) ??
     safeNextPath(nextFromCookie ? decodeURIComponent(nextFromCookie) : null);
 
+  const goToAuthError = (detail: string) => {
+    const params = new URLSearchParams({ error: 'oauth' });
+    const clean = sanitizeDetail(detail);
+    if (clean) params.set('detail', clean);
+    const response = NextResponse.redirect(`${origin}/auth?${params.toString()}`);
+    response.cookies.set('oauth_next', '', { path: '/', maxAge: 0 });
+    return response;
+  };
+
+  if (oauthError) {
+    return goToAuthError(oauthErrorDescription || oauthError);
+  }
+
   if (!code) {
-    return NextResponse.redirect(`${origin}/auth?error=oauth`);
+    return goToAuthError('No se recibió el código de autorización de Google.');
   }
 
   const supabase = createClient();
   const { error } = await supabase.auth.exchangeCodeForSession(code);
 
   if (error) {
-    return NextResponse.redirect(`${origin}/auth?error=oauth`);
+    console.error('[auth/callback] exchangeCodeForSession:', error.message);
+    return goToAuthError(error.message);
   }
 
   const {
@@ -37,7 +58,8 @@ export async function GET(request: Request) {
       .maybeSingle();
 
     if (profileError) {
-      return NextResponse.redirect(`${origin}/auth?error=oauth`);
+      console.error('[auth/callback] profile query:', profileError.message);
+      return goToAuthError(profileError.message);
     }
 
     if (data?.role) {

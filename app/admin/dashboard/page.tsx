@@ -1,312 +1,269 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { motion, AnimatePresence } from 'framer-motion';
 import { Card3D } from '@/components/ui/Card3D';
 import { Button3D } from '@/components/ui/Button3D';
 import { Badge3D } from '@/components/ui/Badge3D';
+import { PetImage } from '@/components/ui/PetImage';
+import { useOperations } from '@/lib/operations/OperationsContext';
+import * as api from '@/lib/operations/api';
+import {
+  APPOINTMENT_STATUS_COLORS,
+  APPOINTMENT_STATUS_LABELS,
+  ACTIVE_STATUSES,
+} from '@/lib/operations/types';
 import {
   Calendar,
-  Navigation,
-  DollarSign,
-  MessageSquare,
-  Plus,
   Clock,
+  DollarSign,
+  Dog,
+  Loader2,
+  MapPin,
+  RefreshCw,
   CheckCircle2,
-  BellRing,
-  FileText,
-  User,
-  ShieldCheck,
-  Car,
-  Zap,
-  Stethoscope
+  ArrowRight,
+  AlertCircle,
+  Stethoscope,
+  Navigation,
+  Building2,
 } from 'lucide-react';
-import { AppointmentsProvider, useAppointments } from '@/lib/AppointmentsContext';
 
-function AdminDashboardContent() {
-  const [incomingRequests, setIncomingRequests] = useState<{
-    id: string;
-    petName: string;
-    petPhoto: string;
-    ownerName: string;
-    ownerPhoto: string;
-    service: string;
-    type: string;
-    scheduledDate: string;
-    scheduledTime: string;
-    assignedVet: string;
-    assignedDriver: string | null;
-    time: string;
-    status: string;
-    cost: string;
-    petId: string;
-  }[]>([
-    {
-      id: 'req_001',
-      petName: 'Max',
-      petPhoto: 'https://images.unsplash.com/photo-1552053831-71594a27632d?auto=format&fit=crop&q=80&w=400',
-      ownerName: 'Carlos Mendoza',
-      ownerPhoto: 'https://randomuser.me/api/portraits/men/32.jpg',
-      service: 'Baño de Estética + Vacuna',
-      type: 'home_visit',
-      scheduledDate: 'Mié 29 Jul',
-      scheduledTime: '16:30 - 17:30',
-      assignedVet: 'Dr. Roberto Silva',
-      assignedDriver: null, // Driver not assigned yet
-      time: 'Justo Ahora',
-      status: 'pending_acceptance',
-      cost: '$650.00',
-      petId: '1'
-    },
-    {
-      id: 'req_002',
-      petName: 'Michi',
-      petPhoto: 'https://images.unsplash.com/photo-1514888286974-6c03e2ca1dba?auto=format&fit=crop&q=80&w=400',
-      ownerName: 'Laura Gómez',
-      ownerPhoto: 'https://randomuser.me/api/portraits/women/44.jpg',
-      service: 'Consulta Médica en Clínica',
-      type: 'clinic',
-      scheduledDate: 'Hoy (Ahora)',
-      scheduledTime: '17:00 - 18:00',
-      assignedVet: 'Dra. Elena Ramos',
-      assignedDriver: null,
-      time: 'Check-In Hace 2 min',
-      status: 'arrived_at_clinic',
-      cost: '$500.00',
-      petId: '2'
+export default function AdminDashboardPage() {
+  const { feed, feedLoading, feedError, refreshFeed, setStatus, profile } = useOperations();
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  const pending = useMemo(() => feed.filter((a) => a.status === 'pending'), [feed]);
+  const active = useMemo(
+    () => feed.filter((a) => ACTIVE_STATUSES.includes(a.status) && a.status !== 'pending'),
+    [feed]
+  );
+  const completed = useMemo(() => feed.filter((a) => a.status === 'completed'), [feed]);
+  const revenue = useMemo(
+    () => completed.reduce((sum, a) => sum + Number(a.final_cost ?? a.estimated_cost ?? 0), 0),
+    [completed]
+  );
+  const homeVisits = useMemo(() => active.filter((a) => a.location_type === 'home_visit'), [active]);
+
+  const handleConfirm = async (id: string) => {
+    setBusyId(id);
+    setActionError(null);
+    try {
+      await setStatus(id, 'confirmed', 'Cita confirmada por la clínica');
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'No se pudo confirmar la cita.');
+    } finally {
+      setBusyId(null);
     }
-  ]);
-
-  const router = React.useMemo(() => null, []);
-
-  const { assignDriver } = useAppointments();
-  const [driverAssignNotice, setDriverAssignNotice] = useState<string | null>(null);
-
-  const handleAcceptHomeVisit = (id: string) => {
-    setIncomingRequests(reqs => reqs.map(r => r.id === id ? { ...r, status: 'accepted' } : r));
   };
 
-  const handleAssignDriver = (id: string) => {
-    // Sincronizar asignación en tiempo real con AppointmentsContext
-    assignDriver('1', {
-      id: 'd1',
-      name: 'Mario López',
-      unit: 'Unidad 1',
-      plates: 'JX-1920',
-      photoUrl: 'https://randomuser.me/api/portraits/men/44.jpg',
-      phone: '+52 55 1234 5678',
-      lat: 19.3920,
-      lng: -99.1720
-    });
+  if (feedLoading && feed.length === 0) {
+    return (
+      <div className="flex flex-col items-center justify-center py-24 gap-3 text-slate-500">
+        <Loader2 className="w-7 h-7 animate-spin text-pawsBlue-500" />
+        <p className="text-xs font-black uppercase tracking-wider">Cargando operación...</p>
+      </div>
+    );
+  }
 
-    setIncomingRequests(reqs => reqs.map(r => r.id === id ? {
-      ...r,
-      status: 'in_transit',
-      assignedDriver: 'Mario López (Unidad 1 - JX-1920)'
-    } : r));
-
-    setDriverAssignNotice('⚡ Chofer Mario López asignado (Unidad 1). Sincronizado en vivo con la app del cliente y chofer.');
-    setTimeout(() => setDriverAssignNotice(null), 5000);
-  };
-
-  const handlePickedUp = (id: string) => {
-    setIncomingRequests(reqs => reqs.map(r => r.id === id ? { ...r, status: 'picked_up' } : r));
-  };
-
-  const metrics = [
-    { title: 'Citas de Hoy', value: '14', subtitle: '4 consultorio, 10 a domicilio', icon: Calendar, variant: 'blue' as const, badge: '+3 vs ayer' },
-    { title: 'Visitas a Domicilio', value: '6 Activas', subtitle: '2 unidades en ruta', icon: Navigation, variant: 'blue' as const, badge: 'GPS Vivo' },
-    { title: 'Ventas del Día', value: '$8,450.00', subtitle: 'Consultas + Medicamentos', icon: DollarSign, variant: 'amber' as const, badge: 'Caja Abierta' },
-    { title: 'WhatsApp & IA', value: '2,420 Msjs', subtitle: 'Bot conversacional 24/7', icon: MessageSquare, variant: 'blue' as const, badge: 'Bot Activo' },
+  const stats = [
+    { label: 'Solicitudes pendientes', value: pending.length, icon: Clock, color: 'bg-amber-500' },
+    { label: 'Citas activas', value: active.length, icon: Calendar, color: 'bg-pawsBlue-500' },
+    { label: 'Visitas a domicilio', value: homeVisits.length, icon: MapPin, color: 'bg-indigo-500' },
+    { label: 'Completadas', value: completed.length, icon: CheckCircle2, color: 'bg-emerald-500' },
   ];
 
   return (
-    <div className="flex flex-col gap-8 pb-10 relative">
-      {/* NOTIFICACION EN VIVO REGLA DE 3KM */}
-      {driverAssignNotice && (
-        <div className="bg-slate-900 text-white p-4 rounded-2xl shadow-2xl border-2 border-emerald-400 flex items-center gap-3 animate-in fade-in duration-200">
-          <Zap className="w-5 h-5 text-emerald-400 shrink-0" />
-          <span className="text-xs font-black">{driverAssignNotice}</span>
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div>
+          <p className="text-[10px] font-black uppercase tracking-wider text-pawsBlue-500">Operación en tiempo real</p>
+          <h1 className="text-2xl md:text-3xl font-black text-slate-900 tracking-tight">
+            Hola, {profile?.full_name?.split(' ')[0] ?? 'equipo'} 👋
+          </h1>
+          <p className="text-slate-500 text-xs md:text-sm font-semibold mt-1">
+            Todo lo que ves aquí viene directo de Supabase y se actualiza en vivo.
+          </p>
+        </div>
+        <Button3D
+          variant="outline"
+          size="sm"
+          onClick={() => void refreshFeed()}
+          icon={<RefreshCw className="w-4 h-4" />}
+        >
+          Actualizar
+        </Button3D>
+      </div>
+
+      {(feedError || actionError) && (
+        <div className="bg-rose-50 border border-rose-200 text-rose-700 rounded-2xl p-3 text-xs font-bold flex items-start gap-2">
+          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" /> {actionError || feedError}
         </div>
       )}
 
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-black text-slate-900 tracking-tight">
-            ¡Buenas tardes, Dr. Roberto! 👋
-          </h1>
-          <p className="text-slate-500 font-bold text-sm mt-1">
-            Gestión de servicios médicos y unidades móviles.
-          </p>
-        </div>
+      {/* Stats */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        {stats.map((stat) => {
+          const Icon = stat.icon;
+          return (
+            <Card3D key={stat.label} interactive={false} className="bg-white border-2 border-slate-100 p-4">
+              <div className={`w-9 h-9 rounded-xl ${stat.color} text-white flex items-center justify-center`}>
+                <Icon className="w-4.5 h-4.5" />
+              </div>
+              <p className="text-2xl font-black text-slate-900 mt-3">{stat.value}</p>
+              <p className="text-[10px] font-black uppercase tracking-wider text-slate-400 mt-0.5">{stat.label}</p>
+            </Card3D>
+          );
+        })}
+      </div>
 
-        <div className="flex items-center gap-3">
-          <Link href="/admin/pets?openNew=true">
-            <Button3D variant="blue" icon={<Plus className="w-4 h-4" />}>
-              Nuevo Expediente
-            </Button3D>
-          </Link>
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        {/* Pending requests */}
+        <Card3D interactive={false} className="lg:col-span-2 bg-white border-2 border-slate-100 p-5">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-sm font-black text-slate-900 flex items-center gap-2">
+              <Clock className="w-4 h-4 text-amber-500" /> Solicitudes pendientes
+            </h2>
+            <Link href="/admin/appointments" className="text-[10px] font-black text-pawsBlue-600 flex items-center gap-1">
+              Ver agenda <ArrowRight className="w-3 h-3" />
+            </Link>
+          </div>
+          {pending.length === 0 ? (
+            <div className="text-center py-8">
+              <CheckCircle2 className="w-8 h-8 mx-auto text-emerald-400" />
+              <p className="text-xs font-bold text-slate-500 mt-2">Sin solicitudes pendientes.</p>
+            </div>
+          ) : (
+            <div className="flex flex-col gap-2.5">
+              {pending.map((appt) => (
+                <div key={appt.id} className="flex flex-col sm:flex-row sm:items-center gap-3 p-3 rounded-2xl border border-slate-100 bg-slate-50/60">
+                  <div className="flex items-center gap-3 flex-1 min-w-0">
+                    <PetImage src={appt.pet_photo} alt={appt.pet_name ?? 'Mascota'} className="w-11 h-11 rounded-2xl" />
+                    <div className="min-w-0">
+                      <p className="text-xs font-black text-slate-900 truncate">
+                        {appt.pet_name} · {appt.service_summary}
+                      </p>
+                      <p className="text-[10px] font-bold text-slate-500 truncate">
+                        {appt.owner_name} · {api.formatDateLong(appt.scheduled_date)} {api.formatTime(appt.scheduled_start_time)} · {appt.location_type === 'home_visit' ? 'Domicilio' : appt.branch_name}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <Button3D
+                      variant="green"
+                      size="sm"
+                      disabled={busyId === appt.id}
+                      onClick={() => handleConfirm(appt.id)}
+                    >
+                      {busyId === appt.id ? '...' : 'Confirmar'}
+                    </Button3D>
+                    <Link href={`/admin/appointments`}>
+                      <Button3D variant="outline" size="sm">Gestionar</Button3D>
+                    </Link>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </Card3D>
+
+        {/* Side panel */}
+        <div className="flex flex-col gap-4">
+          <Card3D interactive={false} className="bg-slate-900 text-white border-0 p-5">
+            <p className="text-[10px] font-black uppercase tracking-wider text-slate-400">Ingresos por citas completadas</p>
+            <p className="text-3xl font-black mt-1">{api.formatMoney(revenue)}</p>
+            <p className="text-[11px] font-semibold text-slate-400 mt-1">{completed.length} citas completadas</p>
+            <Link href="/admin/finances" className="inline-block mt-4">
+              <Button3D variant="outline" size="sm" icon={<DollarSign className="w-4 h-4" />}>Ver finanzas</Button3D>
+            </Link>
+          </Card3D>
+
+          <Card3D interactive={false} className="bg-white border-2 border-slate-100 p-5">
+            <h2 className="text-sm font-black text-slate-900 flex items-center gap-2 mb-3">
+              <Navigation className="w-4 h-4 text-pawsBlue-500" /> Flotilla en ruta
+            </h2>
+            {homeVisits.filter((a) => a.driver_name).length === 0 ? (
+              <p className="text-[11px] font-semibold text-slate-500">No hay choferes en ruta ahora.</p>
+            ) : (
+              <div className="flex flex-col gap-2">
+                {homeVisits
+                  .filter((a) => a.driver_name)
+                  .slice(0, 4)
+                  .map((a) => (
+                    <div key={a.id} className="flex items-center justify-between gap-2 bg-slate-50 rounded-2xl p-2.5">
+                      <div className="min-w-0">
+                        <p className="text-[11px] font-black text-slate-800 truncate">{a.driver_name}</p>
+                        <p className="text-[10px] font-bold text-slate-500 truncate">{a.pet_name} · {a.driver_lat && a.driver_lng ? 'GPS activo' : 'Sin GPS'}</p>
+                      </div>
+                      <span className={`text-[9px] font-black uppercase px-2 py-0.5 rounded-full border ${APPOINTMENT_STATUS_COLORS[a.status]}`}>
+                        {APPOINTMENT_STATUS_LABELS[a.status]}
+                      </span>
+                    </div>
+                  ))}
+              </div>
+            )}
+            <Link href="/admin/tracking" className="inline-block mt-4">
+              <Button3D variant="outline" size="sm" icon={<MapPin className="w-4 h-4" />}>Abrir mapa</Button3D>
+            </Link>
+          </Card3D>
         </div>
       </div>
 
-      {/* --- LIVE ALERTS SECTION --- */}
-      <div className="flex flex-col gap-4">
-        <h2 className="text-xl font-black text-slate-900 flex items-center gap-2">
-          <BellRing className="w-5 h-5 text-amber-500 animate-bounce" /> Operación en Vivo
+      {/* Active appointments */}
+      <Card3D interactive={false} className="bg-white border-2 border-slate-100 p-5">
+        <h2 className="text-sm font-black text-slate-900 flex items-center gap-2 mb-4">
+          <Stethoscope className="w-4 h-4 text-pawsBlue-500" /> Citas en operación
         </h2>
-
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          <AnimatePresence>
-            {incomingRequests.map((req) => (
-              <motion.div
-                key={req.id}
-                initial={{ opacity: 0, y: -20 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, scale: 0.9 }}
-                className="w-full"
-              >
-                <Card3D className={`bg-white border-2 p-5 flex flex-col gap-4 rounded-[28px] shadow-paws-card transition-all ${
-                  req.status === 'pending_acceptance' ? 'border-amber-400 shadow-[0_0_20px_rgba(251,191,36,0.3)]' :
-                  req.status === 'accepted' ? 'border-pawsBlue-400' :
-                  req.status === 'in_transit' ? 'border-sky-400' :
-                  req.status === 'picked_up' ? 'border-emerald-400' : 'border-slate-200'
-                }`}>
-
-                  <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                    <div className="flex items-center gap-2">
-                      <Badge3D variant={req.type === 'clinic' ? 'green' : 'amber'}>
-                        {req.type === 'clinic' ? '🏥 Consulta en Clínica' : '🚗 Solicitud a Domicilio'}
-                      </Badge3D>
-                      <span className="text-[10px] font-bold text-slate-400">{req.time}</span>
-                    </div>
-
-                    {req.status === 'arrived_at_clinic' && (
-                      <span className="flex items-center gap-1 text-[11px] font-black text-emerald-600 animate-bounce bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> 🚨 ¡PACIENTE EN RECEPCIÓN!
+        {active.length === 0 ? (
+          <p className="text-xs font-bold text-slate-500 text-center py-6">No hay citas activas.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left">
+              <thead>
+                <tr className="text-[10px] font-black uppercase tracking-wider text-slate-400 border-b border-slate-100">
+                  <th className="py-2 pr-3">Mascota / Cliente</th>
+                  <th className="py-2 pr-3">Servicio</th>
+                  <th className="py-2 pr-3">Fecha</th>
+                  <th className="py-2 pr-3">Modalidad</th>
+                  <th className="py-2 pr-3">Estado</th>
+                  <th className="py-2"></th>
+                </tr>
+              </thead>
+              <tbody>
+                {active.map((a) => (
+                  <tr key={a.id} className="border-b border-slate-50 text-xs">
+                    <td className="py-3 pr-3">
+                      <p className="font-black text-slate-900">{a.pet_name}</p>
+                      <p className="text-[10px] font-bold text-slate-500">{a.owner_name}</p>
+                    </td>
+                    <td className="py-3 pr-3 font-bold text-slate-600 text-[11px]">{a.service_summary}</td>
+                    <td className="py-3 pr-3 font-bold text-slate-600 text-[11px] whitespace-nowrap">
+                      {api.formatDateLong(a.scheduled_date)} · {api.formatTime(a.scheduled_start_time)}
+                    </td>
+                    <td className="py-3 pr-3 text-[11px] font-bold text-slate-600">
+                      <span className="inline-flex items-center gap-1">
+                        {a.location_type === 'home_visit' ? <MapPin className="w-3 h-3" /> : <Building2 className="w-3 h-3" />}
+                        {a.location_type === 'home_visit' ? 'Domicilio' : 'Sucursal'}
                       </span>
-                    )}
-                    {req.status === 'pending_acceptance' && (
-                      <span className="flex items-center gap-1 text-[11px] font-black text-amber-600 animate-pulse">
-                        <Clock className="w-3.5 h-3.5" /> Esperando Aceptación
+                    </td>
+                    <td className="py-3 pr-3">
+                      <span className={`inline-block text-[9px] font-black uppercase px-2.5 py-1 rounded-full border ${APPOINTMENT_STATUS_COLORS[a.status]}`}>
+                        {APPOINTMENT_STATUS_LABELS[a.status]}
                       </span>
-                    )}
-                    {req.status === 'accepted' && (
-                      <span className="flex items-center gap-1 text-[11px] font-black text-pawsBlue-600">
-                        <CheckCircle2 className="w-3.5 h-3.5" /> Aceptado (Sin Chofer)
-                      </span>
-                    )}
-                    {req.status === 'in_transit' && (
-                      <span className="flex items-center gap-1 text-[11px] font-black text-sky-600 animate-pulse">
-                        <Navigation className="w-3.5 h-3.5" /> En Camino por la Mascota
-                      </span>
-                    )}
-                    {req.status === 'picked_up' && (
-                      <span className="flex items-center gap-1 text-[11px] font-black text-emerald-600">
-                        <ShieldCheck className="w-3.5 h-3.5" /> Mascota en Atención
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-4">
-                      <div className="relative w-14 h-14">
-                        <img src={req.petPhoto} alt={req.petName} className="w-12 h-12 rounded-full object-cover border-2 border-white shadow-sm absolute top-0 left-0 z-10" />
-                        <img src={req.ownerPhoto} alt={req.ownerName} className="w-8 h-8 rounded-full object-cover border-2 border-white shadow-sm absolute bottom-0 right-0 z-20" />
-                      </div>
-
-                      <div>
-                        <h3 className="font-black text-lg text-slate-900">{req.petName}</h3>
-                        <div className="flex items-center gap-1 text-xs text-slate-500 font-bold">
-                          <User className="w-3 h-3" /> Dueño: {req.ownerName}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="text-right">
-                      <span className="block font-black text-lg text-pawsBlue-600">{req.cost}</span>
-                      <span className="text-[10px] font-bold text-slate-400">Cobro</span>
-                    </div>
-                  </div>
-
-                  {/* Scheduling Info */}
-                  <div className="bg-slate-50 p-3 rounded-2xl border border-slate-100 flex flex-col gap-2 mt-1">
-                    <div className="flex items-center justify-between text-xs font-bold">
-                      <div className="flex items-center gap-1.5 text-slate-700">
-                        <Calendar className="w-4 h-4 text-pawsBlue-500" /> {req.scheduledDate} ({req.scheduledTime})
-                      </div>
-                    </div>
-
-                    <div className="border-t border-slate-200 pt-2 flex items-center justify-between mt-1">
-                      <div className="flex flex-col gap-1.5">
-                        <div className="flex items-center gap-2 text-xs font-bold text-slate-700">
-                          <img src="https://randomuser.me/api/portraits/men/32.jpg" alt={req.assignedVet} className="w-6 h-6 rounded-full object-cover border border-slate-200" />
-                          <span>Vet: <strong className="text-slate-900">{req.assignedVet}</strong></span>
-                        </div>
-                        {req.assignedDriver && (
-                          <div className="flex items-center gap-2 text-xs font-bold text-sky-700">
-                            <img src="https://randomuser.me/api/portraits/men/44.jpg" alt={req.assignedDriver} className="w-6 h-6 rounded-full object-cover border border-sky-300" />
-                            <span>Unidad: <strong className="text-sky-900">{req.assignedDriver}</strong></span>
-                          </div>
-                        )}
-                      </div>
-
-                      <Link href={`/admin/pets?petId=${req.petId}`}>
-                        <button className="text-[10px] font-black text-pawsBlue-600 flex items-center gap-1 hover:underline">
-                          <FileText className="w-3 h-3" /> Historial Clínico
-                        </button>
+                    </td>
+                    <td className="py-3 text-right">
+                      <Link href={`/admin/pets?petId=${a.pet_id}`} className="text-[10px] font-black text-pawsBlue-600">
+                        Expediente
                       </Link>
-                    </div>
-                  </div>
-
-                  <div className="flex gap-3 pt-2">
-                    {req.status === 'arrived_at_clinic' && (
-                      <Link href={`/admin/pets?petId=${req.petId}`} className="w-full">
-                        <Button3D variant="green" fullWidth size="md" icon={<Stethoscope className="w-4 h-4" />}>
-                          🩺 Iniciar Atención (Atendiendo)
-                        </Button3D>
-                      </Link>
-                    )}
-
-                    {req.status === 'pending_acceptance' && (
-                      <Button3D variant="blue" fullWidth size="md" icon={<CheckCircle2 className="w-4 h-4" />} onClick={() => handleAcceptHomeVisit(req.id)}>
-                        Aceptar Pedido
-                      </Button3D>
-                    )}
-
-                    {req.status === 'accepted' && (
-                      <Button3D variant="blue" fullWidth size="md" icon={<Car className="w-4 h-4" />} onClick={() => handleAssignDriver(req.id)}>
-                        Asignar Repartidor / Unidad Móvil
-                      </Button3D>
-                    )}
-
-                    {req.status === 'in_transit' && (
-                      <Button3D variant="blue" fullWidth size="md" icon={<ShieldCheck className="w-4 h-4" />} onClick={() => handlePickedUp(req.id)}>
-                        Mascota Recogida (Iniciar Atención)
-                      </Button3D>
-                    )}
-
-                    {req.status === 'picked_up' && (
-                      <div className="w-full bg-emerald-50 text-emerald-700 font-black text-xs p-3 rounded-2xl flex items-center justify-center gap-2 border border-emerald-200">
-                        <CheckCircle2 className="w-4 h-4" /> Mascota en atención médica/estética.
-                      </div>
-                    )}
-                  </div>
-
-                </Card3D>
-              </motion.div>
-            ))}
-          </AnimatePresence>
-        </div>
-      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card3D>
     </div>
-  );
-}
-
-export default function AdminDashboard() {
-  return (
-    <AppointmentsProvider>
-      <AdminDashboardContent />
-    </AppointmentsProvider>
   );
 }

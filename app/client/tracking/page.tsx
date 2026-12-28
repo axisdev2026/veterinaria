@@ -4,6 +4,7 @@ import React, { useMemo } from 'react';
 import Link from 'next/link';
 import { Card3D } from '@/components/ui/Card3D';
 import { Button3D } from '@/components/ui/Button3D';
+import { PetImage } from '@/components/ui/PetImage';
 import { useOperations } from '@/lib/operations/OperationsContext';
 import * as api from '@/lib/operations/api';
 import {
@@ -55,14 +56,7 @@ export default function ClientTrackingIndexPage() {
               <Card3D interactive={false} className="bg-white border-2 border-slate-100 p-4 flex flex-col gap-2.5">
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-3 min-w-0">
-                    {appt.pet_photo ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={appt.pet_photo} alt={appt.pet_name ?? ''} className="w-11 h-11 rounded-2xl object-cover shrink-0" />
-                    ) : (
-                      <div className="w-11 h-11 rounded-2xl bg-pawsBlue-50 flex items-center justify-center shrink-0">
-                        <Dog className="w-5 h-5 text-pawsBlue-500" />
-                      </div>
-                    )}
+                    <PetImage src={appt.pet_photo} alt={appt.pet_name ?? 'Mascota'} className="w-11 h-11 rounded-2xl" />
                     <div className="min-w-0">
                       <p className="font-black text-sm text-slate-900 truncate">{appt.pet_name} · {appt.service_summary}</p>
                       <p className="text-[10px] font-bold text-slate-500 flex items-center gap-1 mt-0.5">

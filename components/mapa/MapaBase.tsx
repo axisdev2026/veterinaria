@@ -105,7 +105,7 @@ export function MapaBase({
     return (
       <div className={`w-full flex flex-col items-center justify-center gap-2 text-center rounded-3xl border border-slate-200 bg-slate-50 p-6 min-h-[220px] ${className}`} style={style}>
         <MapIcon className="w-6 h-6 text-slate-400" />
-        <p className="text-xs font-black text-slate-700">Google Maps listo en modo de prueba</p>
+        <p className="text-xs font-black text-slate-700">Google Maps no configurado</p>
         <p className="text-[11px] font-bold text-slate-500 max-w-sm">Configura NEXT_PUBLIC_GOOGLE_MAPS_API_KEY en tu .env.local</p>
       </div>
     );
