@@ -5,7 +5,7 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 
 -- 2. ENUMS
 CREATE TYPE user_role AS ENUM ('admin', 'manager', 'vet', 'groomer', 'driver', 'client');
-CREATE TYPE pet_species AS ENUM ('dog', 'cat', 'bird', 'other');
+CREATE TYPE pet_species AS ENUM ('dog', 'cat', 'bird', 'rabbit', 'reptile', 'rodent', 'other');
 CREATE TYPE appointment_type AS ENUM ('clinic', 'home_visit');
 CREATE TYPE appointment_status AS ENUM ('pending', 'confirmed', 'in_transit', 'in_progress', 'completed', 'cancelled');
 CREATE TYPE service_type AS ENUM ('consultation', 'grooming', 'vaccine', 'surgery', 'de-worming');
@@ -34,6 +34,15 @@ CREATE TABLE IF NOT EXISTS public.profiles (
     phone TEXT,
     address TEXT,
     avatar_url TEXT,
+    onboarding_completed BOOLEAN DEFAULT FALSE NOT NULL,
+    state TEXT,
+    municipality TEXT,
+    neighborhood TEXT,
+    postal_code TEXT,
+    street TEXT,
+    ext_number TEXT,
+    lat DOUBLE PRECISION,
+    lng DOUBLE PRECISION,
     role user_role DEFAULT 'client'::user_role NOT NULL,
     vehicle_model TEXT,
     license_plate TEXT,
@@ -583,3 +592,33 @@ DROP POLICY IF EXISTS "sales_delete_manager" ON public.sales;
 CREATE POLICY "sales_delete_manager" ON public.sales
     FOR DELETE TO authenticated
     USING (public.is_manager());
+
+-- =========================================================
+-- STORAGE: FOTOS DE CLIENTES Y MASCOTAS
+-- =========================================================
+INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+VALUES ('uploads', 'uploads', TRUE, 10485760, ARRAY['image/jpeg', 'image/png', 'image/webp', 'image/gif'])
+ON CONFLICT (id) DO UPDATE
+SET public = EXCLUDED.public,
+    file_size_limit = EXCLUDED.file_size_limit,
+    allowed_mime_types = EXCLUDED.allowed_mime_types;
+
+DROP POLICY IF EXISTS "uploads_public_read" ON storage.objects;
+CREATE POLICY "uploads_public_read" ON storage.objects
+  FOR SELECT USING (bucket_id = 'uploads');
+
+DROP POLICY IF EXISTS "uploads_user_insert" ON storage.objects;
+CREATE POLICY "uploads_user_insert" ON storage.objects
+  FOR INSERT TO authenticated
+  WITH CHECK (bucket_id = 'uploads' AND (storage.foldername(name))[1] = auth.uid()::text);
+
+DROP POLICY IF EXISTS "uploads_user_update" ON storage.objects;
+CREATE POLICY "uploads_user_update" ON storage.objects
+  FOR UPDATE TO authenticated
+  USING (bucket_id = 'uploads' AND (storage.foldername(name))[1] = auth.uid()::text)
+  WITH CHECK (bucket_id = 'uploads' AND (storage.foldername(name))[1] = auth.uid()::text);
+
+DROP POLICY IF EXISTS "uploads_user_delete" ON storage.objects;
+CREATE POLICY "uploads_user_delete" ON storage.objects
+  FOR DELETE TO authenticated
+  USING (bucket_id = 'uploads' AND (storage.foldername(name))[1] = auth.uid()::text);

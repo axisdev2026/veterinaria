@@ -15,7 +15,7 @@ export const Input3D = React.forwardRef<HTMLInputElement, Input3DProps>(
     return (
       <div className="w-full flex flex-col gap-1.5">
         {label && (
-          <label className="text-xs font-bold text-slate-700 tracking-wide uppercase flex items-center gap-1">
+          <label className="text-[11px] font-black text-slate-400 tracking-wider uppercase flex items-center gap-1">
             {label}
           </label>
         )}
@@ -29,7 +29,7 @@ export const Input3D = React.forwardRef<HTMLInputElement, Input3DProps>(
             ref={ref}
             className={twMerge(
               clsx(
-                'w-full py-3 px-4 rounded-2xl bg-white/90 text-slate-800 placeholder-slate-400 font-medium text-sm border-2 border-slate-200 shadow-inset-3d transition-all duration-200 outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-500/15',
+                'w-full py-3.5 px-4 rounded-2xl bg-[#F6F6F8] text-slate-950 placeholder-slate-400 font-bold text-sm border-1.5 border-slate-200/80 transition-all duration-200 outline-none focus:bg-white focus:border-black focus:ring-4 focus:ring-black/5 shadow-xs',
                 icon ? 'pl-11' : '',
                 error ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/15' : '',
                 className

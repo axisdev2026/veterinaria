@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
@@ -9,7 +9,12 @@ import { Button3D } from '@/components/ui/Button3D';
 import { Input3D } from '@/components/ui/Input3D';
 import { Badge3D } from '@/components/ui/Badge3D';
 import { createClient } from '@/lib/supabase/client';
-import { getRoleHome, safeNextPath, type UserRole } from '@/lib/auth/roles';
+import {
+  resolvePostAuthPath,
+  safeNextPath,
+  type ProfileAccessState,
+  type UserRole,
+} from '@/lib/auth/roles';
 import type { User } from '@supabase/supabase-js';
 import {
   HeartHandshake,
@@ -28,6 +33,7 @@ function translateAuthError(message: string): string {
   if (normalized.includes('user already registered')) return 'Ese correo ya está registrado. Inicia sesión.';
   if (normalized.includes('password should be at least')) return 'La contraseña debe tener al menos 6 caracteres.';
   if (normalized.includes('provider is not enabled')) return 'Ese proveedor de inicio de sesión no está habilitado en Supabase.';
+  if (normalized.includes('redirect_uri_mismatch') || normalized.includes('redirect uri')) return 'La URL de redirección no está autorizada en el proveedor (Google/Apple). Revisa la configuración OAuth.';
   return message;
 }
 
@@ -35,13 +41,13 @@ function translateAuthError(message: string): string {
  * Obtiene el rol del perfil del usuario. Si todavía no existe el perfil
  * (por ejemplo, al primer login social), lo crea como cliente.
  */
-async function resolveUserRole(
+async function resolveUserProfile(
   supabase: ReturnType<typeof createClient>,
   user: User
-): Promise<UserRole> {
+): Promise<ProfileAccessState> {
   const { data, error } = await supabase
     .from('profiles')
-    .select('role')
+    .select('role, onboarding_completed')
     .eq('id', user.id)
     .maybeSingle();
 
@@ -51,7 +57,12 @@ async function resolveUserRole(
     );
   }
 
-  if (data?.role) return data.role as UserRole;
+  if (data?.role) {
+    return {
+      role: data.role as UserRole,
+      onboarding_completed: Boolean(data.onboarding_completed),
+    };
+  }
 
   const metadata = (user.user_metadata ?? {}) as Record<string, unknown>;
   const fullName =
@@ -73,7 +84,7 @@ async function resolveUserRole(
     );
   }
 
-  return 'client';
+  return { role: 'client', onboarding_completed: false };
 }
 
 export default function AuthPage() {
@@ -87,19 +98,31 @@ export default function AuthPage() {
   const [errorMsg, setErrorMsg] = useState('');
   const [infoMsg, setInfoMsg] = useState('');
 
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('error') === 'oauth') {
+      setErrorMsg('No se pudo completar el inicio de sesión con el proveedor. Intenta de nuevo.');
+    }
+  }, []);
+
   const getNextPath = () => safeNextPath(new URLSearchParams(window.location.search).get('next'));
 
-  const handleOAuthLogin = async (provider: 'google' | 'apple') => {
+  const handleOAuthLogin = async (provider: 'google') => {
     setErrorMsg('');
     setInfoMsg('');
     try {
       const next = getNextPath();
-      const redirectTo = `${window.location.origin}/auth/callback${
-        next ? `?next=${encodeURIComponent(next)}` : ''
-      }`;
+      // Guardamos el destino en una cookie para mantener la Redirect URL exacta
+      // (/auth/callback) y que Supabase la permita sin comodines.
+      if (next) {
+        document.cookie = `oauth_next=${encodeURIComponent(next)}; path=/; max-age=600; SameSite=Lax`;
+      } else {
+        document.cookie = 'oauth_next=; path=/; max-age=0; SameSite=Lax';
+      }
+
       const { error } = await supabase.auth.signInWithOAuth({
         provider,
-        options: { redirectTo },
+        options: { redirectTo: `${window.location.origin}/auth/callback` },
       });
       if (error) setErrorMsg(translateAuthError(error.message));
     } catch (err) {
@@ -134,8 +157,8 @@ export default function AuthPage() {
           return;
         }
 
-        const role = await resolveUserRole(supabase, data.user);
-        router.replace(getRoleHome(role));
+        const profile = await resolveUserProfile(supabase, data.user);
+        router.replace(resolvePostAuthPath(profile));
         router.refresh();
       } else {
         const { data, error } = await supabase.auth.signInWithPassword({ email, password });
@@ -148,8 +171,8 @@ export default function AuthPage() {
           return;
         }
 
-        const role = await resolveUserRole(supabase, data.user);
-        router.replace(getNextPath() ?? getRoleHome(role));
+        const profile = await resolveUserProfile(supabase, data.user);
+        router.replace(resolvePostAuthPath(profile, getNextPath()));
         router.refresh();
       }
     } catch (err) {
@@ -179,7 +202,7 @@ export default function AuthPage() {
         {/* Main Auth Card */}
         <Card3D className="bg-white border border-slate-100 p-6 flex flex-col gap-5 rounded-[32px] shadow-clean-card">
 
-          {/* Social Logins (Google & Apple) */}
+          {/* Login con Google */}
           <div className="flex flex-col gap-3">
             <button
               onClick={() => handleOAuthLogin('google')}
@@ -208,17 +231,6 @@ export default function AuthPage() {
               <span>Continuar con Gmail / Google</span>
             </button>
 
-            <button
-              onClick={() => handleOAuthLogin('apple')}
-              disabled={loading}
-              type="button"
-              className="w-full py-3.5 px-4 rounded-2xl bg-slate-900 text-white font-black text-xs shadow-xs hover:bg-slate-800 active:translate-y-0.5 transition-all flex items-center justify-center gap-3"
-            >
-              <svg className="w-5 h-5 fill-current" viewBox="0 0 170 170">
-                <path d="M150.37 130.25c-2.45 5.66-5.35 10.87-8.71 15.66-4.58 6.53-8.33 11.05-11.22 13.56-4.48 4.12-9.28 6.23-14.42 6.35-3.69 0-8.14-1.05-13.32-3.18-5.19-2.12-9.97-3.17-14.34-3.17-4.58 0-9.49 1.05-14.75 3.17-5.26 2.13-9.5 3.24-12.74 3.35-4.34.13-9.13-1.9-14.36-6.1-3.23-2.64-7.14-7.24-11.72-13.8-6.09-8.7-10.9-18.7-14.44-30-3.54-11.3-5.31-22.18-5.31-32.65 0-14.5 3.54-26.6 10.63-36.3 7.09-9.7 16.14-14.63 27.15-14.79 4.34 0 9.29 1.15 14.86 3.46 5.57 2.3 9.38 3.5 11.43 3.5 1.76 0 5.66-1.25 11.7-3.75 6.04-2.5 11.02-3.65 14.94-3.46 12.18.96 21.6 5.6 28.25 13.9-10.9 6.6-16.2 15.7-15.9 27.3.3 9.1 3.8 16.8 10.5 23.1 4.7 4.5 10.3 7.6 16.8 9.3-2.6 7.6-6.1 15.2-10.5 22.8zM119.22 31.05c0-6.9 2.5-13.5 7.5-19.8 5-6.3 11.3-10.3 18.9-12 0 .9.1 1.7.1 2.5 0 6.8-2.6 13.6-7.8 20.2-5.2 6.6-11.6 10.6-19.2 12.1-.2-1-.5-2-.5-3z" />
-              </svg>
-              <span>Continuar con Apple ID</span>
-            </button>
           </div>
 
           <div className="flex items-center gap-3 my-1">

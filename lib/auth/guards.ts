@@ -14,7 +14,7 @@ export async function getAuthContext() {
 
   const { data: profile } = await supabase
     .from('profiles')
-    .select('id, role, full_name, email')
+    .select('id, role, full_name, email, onboarding_completed, avatar_url')
     .eq('id', user.id)
     .maybeSingle();
 

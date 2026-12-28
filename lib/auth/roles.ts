@@ -32,3 +32,26 @@ export function safeNextPath(next: string | null | undefined): string | null {
   if (next.startsWith('/auth')) return null;
   return next;
 }
+
+export interface ProfileAccessState {
+  role?: string | null;
+  onboarding_completed?: boolean | null;
+}
+
+/**
+ * Un cliente necesita onboarding hasta completarlo. Sin perfil válido
+ * también se envía al onboarding. El personal (staff/driver) no lo requiere.
+ */
+export function needsOnboarding(profile: ProfileAccessState | null | undefined): boolean {
+  if (!profile || !isUserRole(profile.role)) return true;
+  return profile.role === 'client' && !profile.onboarding_completed;
+}
+
+/** Decide a dónde mandar al usuario después de iniciar sesión. */
+export function resolvePostAuthPath(
+  profile: ProfileAccessState | null | undefined,
+  next?: string | null
+): string {
+  if (needsOnboarding(profile)) return '/onboarding';
+  return safeNextPath(next) ?? getRoleHome(profile?.role);
+}

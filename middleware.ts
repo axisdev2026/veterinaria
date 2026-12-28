@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { updateSession } from '@/lib/supabase/middleware';
-import { STAFF_ROLES, getRoleHome } from '@/lib/auth/roles';
+import { STAFF_ROLES, getRoleHome, needsOnboarding } from '@/lib/auth/roles';
 
 const PROTECTED_PREFIXES = ['/admin', '/client', '/driver', '/onboarding'];
 
@@ -32,42 +32,42 @@ export async function middleware(request: NextRequest) {
     return response;
   }
 
-  // Usuario autenticado: obtener su rol desde profiles.
+  // Usuario autenticado: obtener rol y si ya completó onboarding.
   const { data: profile } = await supabase
     .from('profiles')
-    .select('role')
+    .select('role, onboarding_completed')
     .eq('id', user.id)
     .maybeSingle();
 
   const role = profile?.role ?? null;
-  const home = getRoleHome(role);
+  const mustOnboard = needsOnboarding(profile);
+  const home = mustOnboard ? '/onboarding' : getRoleHome(role);
 
   if (pathname === '/auth') {
-    return redirectTo(request, home === '/onboarding' ? '/onboarding' : home);
+    return redirectTo(request, home);
   }
 
-  if (pathname.startsWith('/admin')) {
-    if (role && !STAFF_ROLES.includes(role)) {
-      return redirectTo(request, home);
+  if (mustOnboard) {
+    if (isProtectedPath(pathname) && pathname !== '/onboarding') {
+      return redirectTo(request, '/onboarding');
     }
-    if (!role) return redirectTo(request, '/onboarding');
+    return response;
   }
 
-  if (pathname.startsWith('/client')) {
-    if (role && role !== 'client') {
-      return redirectTo(request, home);
-    }
-    if (!role) return redirectTo(request, '/onboarding');
+  // Ya completó onboarding (o es personal): no debe volver al onboarding.
+  if (pathname === '/onboarding') {
+    return redirectTo(request, home);
   }
 
-  if (pathname.startsWith('/driver')) {
-    if (role && !['driver', 'admin'].includes(role)) {
-      return redirectTo(request, home);
-    }
-    if (!role) return redirectTo(request, '/onboarding');
+  if (pathname.startsWith('/admin') && (!role || !STAFF_ROLES.includes(role))) {
+    return redirectTo(request, home);
   }
 
-  if (pathname === '/onboarding' && role) {
+  if (pathname.startsWith('/client') && role !== 'client') {
+    return redirectTo(request, home);
+  }
+
+  if (pathname.startsWith('/driver') && (!role || !['driver', 'admin'].includes(role))) {
     return redirectTo(request, home);
   }
 

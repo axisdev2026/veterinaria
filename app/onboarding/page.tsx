@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Card3D } from '@/components/ui/Card3D';
 import { Button3D } from '@/components/ui/Button3D';
@@ -10,40 +10,352 @@ import { GoogleMapsProvider } from '@/lib/GoogleMapsContext';
 import BuscadorDireccionMaps, { DireccionCompleta } from '@/components/mapa/BuscadorDireccionMaps';
 import { createClient } from '@/lib/supabase/client';
 import { getRoleHome } from '@/lib/auth/roles';
+import { uploadImage } from '@/lib/storage/uploadImage';
+import {
+  ESTADOS,
+  getMunicipios,
+  findEstadoMatch,
+  findMunicipioMatch,
+  cleanMunicipioName,
+} from '@/lib/data/mexico';
 import {
   User,
   Phone,
   MapPin,
   Dog,
-  Cat,
   Weight,
   Syringe,
   CheckCircle2,
   ArrowRight,
   Camera,
-  Sparkles
+  Sparkles,
+  ChevronDown,
+  X,
+  Loader2,
+  Mail,
+  Home,
+  MapPinned,
 } from 'lucide-react';
+
+type PetSpecies = 'dog' | 'cat' | 'bird' | 'rabbit' | 'reptile' | 'rodent' | 'other';
+
+const SPECIES_OPTIONS: { value: PetSpecies; label: string; emoji: string }[] = [
+  { value: 'dog', label: 'Perro', emoji: '🐶' },
+  { value: 'cat', label: 'Gato', emoji: '🐱' },
+  { value: 'bird', label: 'Ave', emoji: '🐦' },
+  { value: 'rabbit', label: 'Conejo', emoji: '🐰' },
+  { value: 'reptile', label: 'Reptil', emoji: '🦎' },
+  { value: 'rodent', label: 'Roedor', emoji: '🐹' },
+  { value: 'other', label: 'Otro', emoji: '🐾' },
+];
+
+const MAX_PHOTO_SIZE = 10 * 1024 * 1024;
+
+function SelectField({
+  label,
+  value,
+  onChange,
+  options,
+  placeholder,
+  disabled = false,
+  required = false,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  options: string[];
+  placeholder: string;
+  disabled?: boolean;
+  required?: boolean;
+}) {
+  return (
+    <div className="w-full flex flex-col gap-1.5">
+      <label className="text-[11px] font-black text-slate-400 tracking-wider uppercase">{label}</label>
+      <div className="relative">
+        <select
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          disabled={disabled}
+          required={required}
+          className="w-full appearance-none py-3.5 pl-4 pr-10 rounded-2xl bg-[#F6F6F8] text-slate-950 font-bold text-sm border-1.5 border-slate-200/80 shadow-xs transition-all duration-200 outline-none focus:bg-white focus:border-black focus:ring-4 focus:ring-black/5 disabled:bg-slate-100 disabled:text-slate-400"
+        >
+          <option value="">{placeholder}</option>
+          {options.map((option) => (
+            <option key={option} value={option}>
+              {option}
+            </option>
+          ))}
+        </select>
+        <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+      </div>
+    </div>
+  );
+}
+
+function PhotoPicker({
+  label,
+  hint,
+  previewUrl,
+  onSelect,
+  onClear,
+  fallbackIcon,
+  error,
+  disabled = false,
+}: {
+  label: string;
+  hint?: string;
+  previewUrl: string;
+  onSelect: (file: File | null) => void;
+  onClear: () => void;
+  fallbackIcon: React.ReactNode;
+  error?: string;
+  disabled?: boolean;
+}) {
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="flex items-center gap-4 bg-[#F6F6F8] p-3.5 rounded-3xl border border-slate-200/80">
+        <div className="w-20 h-20 rounded-2xl overflow-hidden bg-white border-2 border-black flex items-center justify-center shrink-0 shadow-sm">
+          {previewUrl ? (
+            <img src={previewUrl} alt={label} className="w-full h-full object-cover" />
+          ) : (
+            <span className="text-slate-400">{fallbackIcon}</span>
+          )}
+        </div>
+        <div className="flex flex-col gap-1.5 flex-1 min-w-0">
+          <span className="text-xs font-black text-slate-950">{label}</span>
+          {hint && (
+            <span className="text-[11px] text-slate-500 font-bold leading-tight">{hint}</span>
+          )}
+          <div className="flex flex-wrap gap-2 mt-1">
+            <input
+              ref={inputRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              disabled={disabled}
+              onChange={(e) => {
+                const file = e.target.files?.[0] ?? null;
+                onSelect(file);
+                e.target.value = '';
+              }}
+            />
+            <button
+              type="button"
+              disabled={disabled}
+              onClick={() => inputRef.current?.click()}
+              className="inline-flex items-center gap-1.5 text-[11px] font-black text-white bg-black border border-black px-3.5 py-1.5 rounded-full hover:bg-slate-800 transition shadow-sm active:scale-95"
+            >
+              <Camera className="w-3.5 h-3.5" />
+              {previewUrl ? 'Cambiar foto' : 'Subir o tomar foto'}
+            </button>
+            {previewUrl && (
+              <button
+                type="button"
+                disabled={disabled}
+                onClick={onClear}
+                className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-600 bg-white border border-slate-200 px-3 py-1.5 rounded-full hover:bg-slate-100 transition active:scale-95"
+              >
+                <X className="w-3.5 h-3.5" /> Quitar
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+      {error && (
+        <p className="text-[11px] font-bold text-rose-500" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
 
 function OnboardingContent() {
   const router = useRouter();
   const [step, setStep] = useState<1 | 2>(1);
 
-  // Step 1: Client Info State
+  // Cuenta / datos generales del cliente
+  const [email, setEmail] = useState('');
   const [ownerName, setOwnerName] = useState('');
   const [phone, setPhone] = useState('');
-  const [address, setAddress] = useState('');
-  const [userGpsLocation, setUserGpsLocation] = useState<DireccionCompleta | null>(null);
+  const [existingAvatarUrl, setExistingAvatarUrl] = useState('');
+  const [clientPhotoFile, setClientPhotoFile] = useState<File | null>(null);
+  const [clientPhotoPreview, setClientPhotoPreview] = useState('');
+  const [clientPhotoError, setClientPhotoError] = useState('');
 
-  // Step 2: Pet Info State
+  // Domicilio
+  const [estado, setEstado] = useState('');
+  const [municipio, setMunicipio] = useState('');
+  const [colonia, setColonia] = useState('');
+  const [codigoPostal, setCodigoPostal] = useState('');
+  const [calle, setCalle] = useState('');
+  const [numero, setNumero] = useState('');
+  const [lat, setLat] = useState<number | null>(null);
+  const [lng, setLng] = useState<number | null>(null);
+
+  // Mascota
   const [petName, setPetName] = useState('');
-  const [species, setSpecies] = useState<'dog' | 'cat'>('dog');
+  const [species, setSpecies] = useState<PetSpecies>('dog');
   const [breed, setBreed] = useState('');
   const [age, setAge] = useState('');
   const [weight, setWeight] = useState('');
   const [allergies, setAllergies] = useState('');
-  const [photoUrl, setPhotoUrl] = useState('https://images.unsplash.com/photo-1552053831-71594a27632d?auto=format&fit=crop&q=80&w=400');
+  const [petPhotoFile, setPetPhotoFile] = useState<File | null>(null);
+  const [petPhotoPreview, setPetPhotoPreview] = useState('');
+  const [petPhotoError, setPetPhotoError] = useState('');
+
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+
+  const municipiosDisponibles = useMemo(() => getMunicipios(estado), [estado]);
+
+  // Precarga los datos que ya existen (por ejemplo, nombre/foto de Google).
+  useEffect(() => {
+    let active = true;
+    const supabase = createClient();
+
+    const loadProfile = async () => {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user || !active) return;
+
+      setEmail(user.email ?? '');
+
+      const metadata = (user.user_metadata ?? {}) as Record<string, unknown>;
+      const metaName =
+        (typeof metadata.full_name === 'string' && metadata.full_name) ||
+        (typeof metadata.name === 'string' && metadata.name) ||
+        '';
+      const metaAvatar =
+        (typeof metadata.avatar_url === 'string' && metadata.avatar_url) ||
+        (typeof metadata.picture === 'string' && metadata.picture) ||
+        '';
+
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select(
+          'full_name, phone, avatar_url, state, municipality, neighborhood, postal_code, street, ext_number, lat, lng'
+        )
+        .eq('id', user.id)
+        .maybeSingle();
+
+      if (!active) return;
+
+      if (profile?.full_name) setOwnerName(profile.full_name);
+      else if (metaName) setOwnerName(metaName);
+
+      if (profile?.phone) setPhone(profile.phone);
+      setExistingAvatarUrl(profile?.avatar_url || metaAvatar || '');
+
+      if (profile?.state) {
+        const estadoMatch = findEstadoMatch(profile.state) || profile.state;
+        setEstado(estadoMatch);
+        if (profile?.municipality) {
+          setMunicipio(
+            findMunicipioMatch(estadoMatch, profile.municipality) || profile.municipality
+          );
+        }
+      }
+      if (profile?.neighborhood) setColonia(profile.neighborhood);
+      if (profile?.postal_code) setCodigoPostal(profile.postal_code);
+      if (profile?.street) setCalle(profile.street);
+      if (profile?.ext_number) setNumero(profile.ext_number);
+      if (typeof profile?.lat === 'number') setLat(profile.lat);
+      if (typeof profile?.lng === 'number') setLng(profile.lng);
+    };
+
+    void loadProfile();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Libera las URLs temporales usadas para la vista previa de las fotos.
+  useEffect(() => {
+    return () => {
+      if (clientPhotoPreview) URL.revokeObjectURL(clientPhotoPreview);
+    };
+  }, [clientPhotoPreview]);
+
+  useEffect(() => {
+    return () => {
+      if (petPhotoPreview) URL.revokeObjectURL(petPhotoPreview);
+    };
+  }, [petPhotoPreview]);
+
+  const validatePhoto = (file: File | null, setError: (value: string) => void): boolean => {
+    if (!file) return true;
+    if (!file.type.startsWith('image/')) {
+      setError('Elige un archivo de imagen (JPG, PNG, WebP, etc.).');
+      return false;
+    }
+    if (file.size > MAX_PHOTO_SIZE) {
+      setError('La foto es demasiado grande. Máximo 10 MB.');
+      return false;
+    }
+    return true;
+  };
+
+  const handleSelectClientPhoto = (file: File | null) => {
+    setClientPhotoError('');
+    if (!file) return;
+    if (!validatePhoto(file, setClientPhotoError)) return;
+    setClientPhotoFile(file);
+    setClientPhotoPreview(URL.createObjectURL(file));
+  };
+
+  const handleClearClientPhoto = () => {
+    setClientPhotoFile(null);
+    setClientPhotoPreview('');
+    setExistingAvatarUrl('');
+    setClientPhotoError('');
+  };
+
+  const handleSelectPetPhoto = (file: File | null) => {
+    setPetPhotoError('');
+    if (!file) return;
+    if (!validatePhoto(file, setPetPhotoError)) return;
+    setPetPhotoFile(file);
+    setPetPhotoPreview(URL.createObjectURL(file));
+  };
+
+  const handleClearPetPhoto = () => {
+    setPetPhotoFile(null);
+    setPetPhotoPreview('');
+    setPetPhotoError('');
+  };
+
+  const handleAddressFromMap = (datos: DireccionCompleta) => {
+    if (datos.calle) setCalle(datos.calle);
+    if (datos.numero) setNumero(datos.numero);
+    if (datos.colonia) setColonia(datos.colonia);
+    if (datos.codigo_postal) setCodigoPostal(datos.codigo_postal);
+
+    const estadoMatch = findEstadoMatch(datos.estado);
+    if (estadoMatch) {
+      const stateChanged = estadoMatch !== estado;
+      setEstado(estadoMatch);
+
+      const municipioRaw = cleanMunicipioName(datos.municipio || datos.ciudad);
+      const municipioMatch = findMunicipioMatch(estadoMatch, municipioRaw);
+      if (municipioMatch) setMunicipio(municipioMatch);
+      else if (stateChanged) setMunicipio('');
+    }
+
+    if (typeof datos.lat === 'number' && typeof datos.lng === 'number') {
+      setLat(datos.lat);
+      setLng(datos.lng);
+    }
+  };
+
+  const handleGoToPet = (e: React.FormEvent) => {
+    e.preventDefault();
+    setStep(2);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   const handleFinishOnboarding = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -65,13 +377,47 @@ function OnboardingContent() {
       }
 
       const fullName = ownerName.trim();
-      const phoneValue = phone.trim();
-      const addressValue = (address || userGpsLocation?.formatted_address || '').trim() || null;
+      const phoneValue = phone.trim() || null;
+      const direccion =
+        [
+          [calle.trim(), numero.trim()].filter(Boolean).join(' '),
+          colonia.trim(),
+          codigoPostal.trim(),
+          municipio,
+          estado,
+        ]
+          .filter(Boolean)
+          .join(', ') || null;
 
-      // 1. Actualizar perfil (o crearlo si el trigger no existe aún)
+      // 1. Subir fotos (si el usuario eligió nuevas)
+      const [avatarUrl, petPhotoUrl] = await Promise.all([
+        clientPhotoFile
+          ? uploadImage({ file: clientPhotoFile, userId: user.id, kind: 'cliente' })
+          : Promise.resolve(existingAvatarUrl || null),
+        petPhotoFile
+          ? uploadImage({ file: petPhotoFile, userId: user.id, kind: 'mascota' })
+          : Promise.resolve(null),
+      ]);
+
+      // 2. Guardar datos generales y domicilio del cliente (sin marcar completado aún)
+      const profileFields = {
+        full_name: fullName,
+        phone: phoneValue,
+        address: direccion,
+        avatar_url: avatarUrl,
+        state: estado,
+        municipality: municipio,
+        neighborhood: colonia.trim() || null,
+        postal_code: codigoPostal.trim() || null,
+        street: calle.trim() || null,
+        ext_number: numero.trim() || null,
+        lat,
+        lng,
+      };
+
       const { data: updatedProfile, error: profileError } = await supabase
         .from('profiles')
-        .update({ full_name: fullName, phone: phoneValue || null, address: addressValue })
+        .update(profileFields)
         .eq('id', user.id)
         .select('id, role');
 
@@ -81,20 +427,19 @@ function OnboardingContent() {
         const { error: insertProfileError } = await supabase.from('profiles').insert({
           id: user.id,
           email: user.email,
-          full_name: fullName,
-          phone: phoneValue || null,
-          address: addressValue,
+          ...profileFields,
           role: 'client',
         });
         if (insertProfileError) throw insertProfileError;
       }
 
-      // 2. Crear mascota
-      const parsedAge = Number.parseInt(age, 10);
-      const parsedWeight = Number.parseFloat(weight.replace(',', '.'));
+      // 3. Registrar mascota
+      const parsedAge = age.trim() === '' ? null : Number.parseInt(age, 10);
+      const parsedWeight =
+        weight.trim() === '' ? null : Number.parseFloat(weight.replace(',', '.'));
       const allergyList = allergies
         .split(',')
-        .map(item => item.trim())
+        .map((item) => item.trim())
         .filter(Boolean);
 
       const { error: petError } = await supabase.from('pets').insert({
@@ -102,15 +447,22 @@ function OnboardingContent() {
         name: petName.trim(),
         species,
         breed: breed.trim() || null,
-        age: Number.isFinite(parsedAge) ? parsedAge : null,
-        weight: Number.isFinite(parsedWeight) ? parsedWeight : null,
+        age: parsedAge !== null && Number.isFinite(parsedAge) ? parsedAge : null,
+        weight: parsedWeight !== null && Number.isFinite(parsedWeight) ? parsedWeight : null,
         allergies: allergyList.length > 0 ? allergyList : null,
-        photo_url: photoUrl,
+        photo_url: petPhotoUrl,
       });
 
       if (petError) throw petError;
 
-      // 3. Redirigir según el rol real
+      // 4. Marcar onboarding completado y redirigir según el rol real
+      const { error: finishError } = await supabase
+        .from('profiles')
+        .update({ onboarding_completed: true })
+        .eq('id', user.id);
+
+      if (finishError) throw finishError;
+
       const { data: profile } = await supabase
         .from('profiles')
         .select('role')
@@ -123,7 +475,7 @@ function OnboardingContent() {
       const message = err instanceof Error ? err.message : 'No se pudo guardar tu registro.';
       setErrorMsg(
         message.includes('row-level security')
-          ? 'Supabase rechazó el guardado por políticas RLS. Aplica la migración SQL de supabase/migrations.'
+          ? 'Supabase rechazó el guardado por políticas RLS. Revisa que la migración SQL esté aplicada.'
           : message
       );
     } finally {
@@ -132,39 +484,58 @@ function OnboardingContent() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F4F5F9] text-slate-900 flex justify-center items-center p-4 font-sans">
-      <div className="w-full max-w-md flex flex-col gap-5">
+    <div className="min-h-screen bg-[#F4F4F6] text-slate-950 flex justify-center items-start sm:items-center p-4 py-8 font-sans">
+      <div className="w-full max-w-lg flex flex-col gap-6">
 
-        {/* Step Indicator */}
-        <div className="flex items-center justify-between">
+        {/* Uber 2027 Step Progress Header */}
+        <div className="flex items-center justify-between gap-3 px-1">
           <div className="flex items-center gap-2">
-            <Badge3D variant="rappi" icon={<Sparkles className="w-3.5 h-3.5" />}>
+            <Badge3D variant="dark" icon={<Sparkles className="w-3.5 h-3.5 text-amber-400" />}>
               Paso {step} de 2
             </Badge3D>
-            <span className="text-xs font-black text-slate-900">
-              {step === 1 ? 'Datos del Cliente (Dueño)' : 'Datos del Paciente (Mascota)'}
+            <span className="text-xs font-black text-slate-950 uppercase tracking-wide">
+              {step === 1 ? 'Datos del Cliente' : 'Registro de la Mascota'}
             </span>
           </div>
 
-          <div className="flex items-center gap-1">
-            <div className={`w-6 h-2 rounded-full ${step === 1 ? 'bg-rappi-500' : 'bg-slate-300'}`} />
-            <div className={`w-6 h-2 rounded-full ${step === 2 ? 'bg-rappi-500' : 'bg-slate-300'}`} />
+          <div className="flex items-center gap-1.5">
+            <div className={`h-2 rounded-full transition-all duration-300 ${step === 1 ? 'bg-black w-8' : 'bg-slate-300 w-2'}`} />
+            <div className={`h-2 rounded-full transition-all duration-300 ${step === 2 ? 'bg-black w-8' : 'bg-slate-300 w-2'}`} />
           </div>
         </div>
 
-        {/* STEP 1: Datos Generales del Cliente */}
+        {/* STEP 1: Datos generales + domicilio del cliente (Estilo Uber 2027) */}
         {step === 1 && (
-          <Card3D className="bg-white border border-slate-100 p-6 flex flex-col gap-5 rounded-[32px] shadow-clean-card">
+          <Card3D className="bg-white border border-slate-200/80 p-6 sm:p-8 flex flex-col gap-6 rounded-[36px] shadow-[0_16px_40px_-12px_rgba(0,0,0,0.04)]">
             <div>
-              <h2 className="text-2xl font-black text-slate-900">Tus Datos de Contacto</h2>
-              <p className="text-xs text-slate-500 font-medium mt-1">
-                Para coordinar visitas a domicilio y avisos de vacunación por WhatsApp.
+              <h2 className="text-3xl sm:text-4xl font-black text-slate-950 tracking-tighter leading-none">
+                Tus Datos Generales
+              </h2>
+              <p className="text-xs text-slate-500 font-bold mt-2">
+                Los usaremos para coordinar visitas a domicilio y avisos de tu mascota.
               </p>
+              {email && (
+                <div className="mt-3 flex items-center gap-2 text-[11px] font-bold text-slate-600 bg-[#F6F6F8] border border-slate-200/80 rounded-2xl px-3.5 py-2">
+                  <Mail className="w-3.5 h-3.5 shrink-0 text-slate-400" />
+                  <span className="truncate">Cuenta: {email}</span>
+                </div>
+              )}
             </div>
 
-            <form onSubmit={(e) => { e.preventDefault(); setStep(2); }} className="flex flex-col gap-4">
+            <form onSubmit={handleGoToPet} className="flex flex-col gap-5">
+              <PhotoPicker
+                label="Fotografía del cliente"
+                hint="Tómate una foto o sube una donde se vea tu rostro."
+                previewUrl={clientPhotoPreview || existingAvatarUrl}
+                onSelect={handleSelectClientPhoto}
+                onClear={handleClearClientPhoto}
+                fallbackIcon={<User className="w-8 h-8" />}
+                error={clientPhotoError}
+                disabled={saving}
+              />
+
               <Input3D
-                label="Nombre Completo del Dueño"
+                label="Nombre completo"
                 required
                 icon={<User className="w-5 h-5 text-slate-400" />}
                 placeholder="Ej. Carlos Mendoza"
@@ -182,100 +553,157 @@ function OnboardingContent() {
                 onChange={(e) => setPhone(e.target.value)}
               />
 
-              <Input3D
-                label="Dirección Completa (Visitas & Entregas)"
-                required
-                icon={<MapPin className="w-5 h-5 text-slate-400" />}
-                placeholder="Calle, Número, Colonia, Ciudad"
-                value={address}
-                onChange={(e) => setAddress(e.target.value)}
-              />
+              <div className="flex items-center gap-2 pt-2">
+                <div className="h-px bg-slate-200 flex-1" />
+                <span className="flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-slate-400">
+                  <Home className="w-3.5 h-3.5 text-slate-500" /> Domicilio
+                </span>
+                <div className="h-px bg-slate-200 flex-1" />
+              </div>
 
-              {/* MAPA GOOGLE PLACES & GEOLOCALIZACION (ESTILO BOXEE) */}
+              <p className="text-[11px] text-slate-500 font-bold -mt-1">
+                Usa tu ubicación actual o el buscador para llenar tu dirección automáticamente, o elige tu estado y municipio manualmente.
+              </p>
+
               <BuscadorDireccionMaps
-                label="Busca tu dirección o fija tu PIN en el mapa"
-                onChange={(datos) => {
-                  setUserGpsLocation(datos);
-                  if (datos.formatted_address) {
-                    setAddress(datos.formatted_address);
-                  }
-                }}
-                alturaMapa={220}
+                label="Fija tu domicilio con tu ubicación"
+                onChange={handleAddressFromMap}
+                alturaMapa={200}
               />
 
-              <Button3D
-                variant="rappi"
-                fullWidth
-                size="lg"
-                type="submit"
-                icon={<ArrowRight className="w-5 h-5" />}
-              >
-                Siguiente: Registrar Mascota
-              </Button3D>
+              {lat !== null && lng !== null && (
+                <div className="flex items-center gap-2 text-[11px] font-black text-emerald-800 bg-emerald-50 border border-emerald-200/80 rounded-2xl px-3.5 py-2.5">
+                  <MapPinned className="w-4 h-4 shrink-0 text-emerald-600" />
+                  <span>
+                    Ubicación fijada: {lat.toFixed(5)}, {lng.toFixed(5)}
+                  </span>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <SelectField
+                  label="Estado"
+                  value={estado}
+                  onChange={(value) => {
+                    setEstado(value);
+                    setMunicipio('');
+                  }}
+                  options={ESTADOS}
+                  placeholder="Selecciona tu estado"
+                  required
+                />
+                <SelectField
+                  label="Municipio / Alcaldía"
+                  value={municipio}
+                  onChange={setMunicipio}
+                  options={municipiosDisponibles}
+                  placeholder={estado ? 'Selecciona tu municipio' : 'Primero elige el estado'}
+                  disabled={!estado}
+                  required
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <Input3D
+                  label="Colonia"
+                  required
+                  icon={<MapPin className="w-5 h-5 text-slate-400" />}
+                  placeholder="Ej. Centro"
+                  value={colonia}
+                  onChange={(e) => setColonia(e.target.value)}
+                />
+                <Input3D
+                  label="Código Postal"
+                  inputMode="numeric"
+                  maxLength={5}
+                  placeholder="Ej. 06000"
+                  value={codigoPostal}
+                  onChange={(e) => setCodigoPostal(e.target.value.replace(/\D/g, '').slice(0, 5))}
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="sm:col-span-2">
+                  <Input3D
+                    label="Calle"
+                    required
+                    placeholder="Ej. Av. Juárez"
+                    value={calle}
+                    onChange={(e) => setCalle(e.target.value)}
+                  />
+                </div>
+                <Input3D
+                  label="Número / Int."
+                  placeholder="Ej. 123 A"
+                  value={numero}
+                  onChange={(e) => setNumero(e.target.value)}
+                />
+              </div>
+
+              <div className="pt-2">
+                <Button3D
+                  variant="uber"
+                  fullWidth
+                  size="lg"
+                  type="submit"
+                  icon={<ArrowRight className="w-5 h-5" />}
+                >
+                  Siguiente: Registrar mi Mascota
+                </Button3D>
+              </div>
             </form>
           </Card3D>
         )}
 
-        {/* STEP 2: Generales del Paciente (Mascota) */}
+        {/* STEP 2: Datos de la mascota (Estilo Uber 2027) */}
         {step === 2 && (
-          <Card3D className="bg-white border border-slate-100 p-6 flex flex-col gap-5 rounded-[32px] shadow-clean-card">
+          <Card3D className="bg-white border border-slate-200/80 p-6 sm:p-8 flex flex-col gap-6 rounded-[36px] shadow-[0_16px_40px_-12px_rgba(0,0,0,0.04)]">
             <div>
-              <h2 className="text-2xl font-black text-slate-900">Registro de tu Mascota</h2>
-              <p className="text-xs text-slate-500 font-medium mt-1">
-                Genera el carnet médico y expediente digital de tu perro o gato.
+              <h2 className="text-3xl sm:text-4xl font-black text-slate-950 tracking-tighter leading-none">
+                Registro de tu Mascota
+              </h2>
+              <p className="text-xs text-slate-500 font-bold mt-2">
+                Genera el carnet médico y expediente digital de tu mascota.
               </p>
             </div>
 
-            <form onSubmit={handleFinishOnboarding} className="flex flex-col gap-4">
-              {/* Pet Photo Avatar */}
-              <div className="flex items-center gap-4 bg-slate-50 p-3 rounded-2xl border border-slate-200">
-                <img
-                  src={photoUrl}
-                  alt="Pet Preview"
-                  className="w-16 h-16 rounded-2xl object-cover border-2 border-rappi-500 shadow-rappi-sm shrink-0"
-                />
-                <div className="flex flex-col gap-1">
-                  <span className="text-xs font-black text-slate-800">Foto del Paciente</span>
-                  <button
-                    type="button"
-                    className="text-xs font-bold text-rappi-500 flex items-center gap-1 hover:underline"
-                  >
-                    <Camera className="w-3.5 h-3.5" /> Subir o Tomar Foto
-                  </button>
-                </div>
-              </div>
+            <form onSubmit={handleFinishOnboarding} className="flex flex-col gap-5">
+              <PhotoPicker
+                label="Fotografía de la mascota"
+                hint="Sube una foto clara de tu mascota o tómale una."
+                previewUrl={petPhotoPreview}
+                onSelect={handleSelectPetPhoto}
+                onClear={handleClearPetPhoto}
+                fallbackIcon={<Dog className="w-8 h-8" />}
+                error={petPhotoError}
+                disabled={saving}
+              />
 
-              {/* Especie Selector */}
-              <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-bold text-slate-700 uppercase">Especie</label>
-                <div className="grid grid-cols-2 gap-3">
-                  <button
-                    type="button"
-                    onClick={() => setSpecies('dog')}
-                    className={`p-3 rounded-2xl border flex items-center justify-center gap-2 font-extrabold text-xs transition-all ${
-                      species === 'dog'
-                        ? 'bg-rappi-50 border-rappi-500 text-rappi-600 shadow-sm'
-                        : 'bg-slate-50 border-slate-200 text-slate-600'
-                    }`}
-                  >
-                    🐶 Perro
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSpecies('cat')}
-                    className={`p-3 rounded-2xl border flex items-center justify-center gap-2 font-extrabold text-xs transition-all ${
-                      species === 'cat'
-                        ? 'bg-rappi-50 border-rappi-500 text-rappi-600 shadow-sm'
-                        : 'bg-slate-50 border-slate-200 text-slate-600'
-                    }`}
-                  >
-                    🐱 Gato
-                  </button>
+              <div className="flex flex-col gap-2">
+                <label className="text-[11px] font-black text-slate-400 tracking-wider uppercase">
+                  Tipo de mascota
+                </label>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                  {SPECIES_OPTIONS.map((option) => (
+                    <button
+                      key={option.value}
+                      type="button"
+                      onClick={() => setSpecies(option.value)}
+                      className={`py-3 px-4 rounded-full border flex items-center justify-center gap-2 font-black text-xs transition-all ${
+                        species === option.value
+                          ? 'bg-black border-black text-white shadow-md scale-[1.02]'
+                          : 'bg-[#F6F6F8] border-slate-200/80 text-slate-800 hover:bg-slate-200 font-bold'
+                      }`}
+                    >
+                      <span className="text-base">{option.emoji}</span>
+                      <span>{option.label}</span>
+                    </button>
+                  ))}
                 </div>
               </div>
 
               <Input3D
-                label="Nombre de la Mascota"
+                label="Nombre de la mascota"
                 required
                 icon={<Dog className="w-5 h-5 text-slate-400" />}
                 placeholder="Ej. Max"
@@ -286,18 +714,19 @@ function OnboardingContent() {
               <div className="grid grid-cols-2 gap-3">
                 <Input3D
                   label="Raza"
-                  placeholder="Golden, Persa..."
+                  placeholder="Ej. Golden, Mestizo"
                   value={breed}
                   onChange={(e) => setBreed(e.target.value)}
                 />
                 <Input3D
                   label="Edad (años)"
                   type="number"
+                  inputMode="numeric"
                   min={0}
                   max={40}
                   placeholder="3"
                   value={age}
-                  onChange={(e) => setAge(e.target.value)}
+                  onChange={(e) => setAge(e.target.value.replace(/[^\d]/g, ''))}
                 />
               </div>
 
@@ -305,6 +734,7 @@ function OnboardingContent() {
                 <Input3D
                   label="Peso (kg)"
                   type="number"
+                  inputMode="decimal"
                   min={0}
                   step="0.1"
                   icon={<Weight className="w-5 h-5 text-slate-400" />}
@@ -322,27 +752,39 @@ function OnboardingContent() {
               </div>
 
               {errorMsg && (
-                <p className="text-xs font-bold text-rose-500 text-center" role="alert">{errorMsg}</p>
+                <p className="text-xs font-bold text-rose-500 text-center" role="alert">
+                  {errorMsg}
+                </p>
               )}
 
-              <div className="flex gap-3 pt-2">
+              <div className="flex gap-3 pt-3">
                 <Button3D
                   variant="outline"
                   size="lg"
                   type="button"
                   disabled={saving}
-                  onClick={() => setStep(1)}
+                  onClick={() => {
+                    setStep(1);
+                    setErrorMsg('');
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
                 >
                   Atrás
                 </Button3D>
 
                 <Button3D
-                  variant="rappi"
+                  variant="uber"
                   fullWidth
                   size="lg"
                   type="submit"
                   disabled={saving}
-                  icon={<CheckCircle2 className="w-5 h-5" />}
+                  icon={
+                    saving ? (
+                      <Loader2 className="w-5 h-5 animate-spin" />
+                    ) : (
+                      <CheckCircle2 className="w-5 h-5" />
+                    )
+                  }
                 >
                   {saving ? 'Guardando...' : 'Completar Registro'}
                 </Button3D>

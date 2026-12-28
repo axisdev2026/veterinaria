@@ -7,7 +7,7 @@ import { twMerge } from 'tailwind-merge';
 
 export interface Button3DProps extends Omit<HTMLMotionProps<'button'>, 'children'> {
   children: React.ReactNode;
-  variant?: 'blue' | 'dark' | 'outline' | 'ghost' | 'brand' | 'amber' | 'green' | 'rose' | 'purple' | 'rappi';
+  variant?: 'blue' | 'dark' | 'outline' | 'ghost' | 'brand' | 'amber' | 'green' | 'rose' | 'purple' | 'rappi' | 'uber';
   size?: 'sm' | 'md' | 'lg';
   icon?: React.ReactNode;
   fullWidth?: boolean;
@@ -23,28 +23,29 @@ export const Button3D: React.FC<Button3DProps> = ({
   ...props
 }) => {
   const variantStyles = {
+    uber: 'bg-black text-white hover:bg-slate-900 border-0 rounded-full font-black shadow-xl shadow-black/10 active:scale-98 transition-all',
     blue: 'bg-gradient-to-r from-pawsBlue-500 to-pawsBlue-600 text-white shadow-btn-paws border-b-4 border-pawsBlue-800 hover:brightness-105',
     dark: 'bg-slate-900 text-white shadow-md border-b-4 border-slate-950 hover:bg-slate-800',
-    outline: 'bg-white text-pawsBlue-700 border-2 border-pawsBlue-100 shadow-sm hover:bg-pawsBlue-50 border-b-4 border-pawsBlue-200',
-    ghost: 'bg-pawsBlue-50 text-pawsBlue-700 hover:bg-pawsBlue-100 font-bold',
+    outline: 'bg-white text-slate-900 border-2 border-slate-200 shadow-xs hover:bg-slate-50 font-bold',
+    ghost: 'bg-slate-100 text-slate-900 hover:bg-slate-200 font-extrabold',
     brand: 'bg-gradient-to-r from-pawsBlue-600 to-skyCyan-600 text-white shadow-btn-paws border-b-4 border-pawsBlue-900 hover:brightness-105',
     amber: 'bg-amber-500 text-white shadow-md border-b-4 border-amber-700 hover:bg-amber-600',
     green: 'bg-emerald-600 text-white shadow-md border-b-4 border-emerald-800 hover:bg-emerald-700',
     rose: 'bg-rose-600 text-white shadow-md border-b-4 border-rose-800 hover:bg-rose-700',
     purple: 'bg-purple-600 text-white shadow-md border-b-4 border-purple-800 hover:bg-purple-700',
-    rappi: 'bg-gradient-to-r from-orange-500 to-red-500 text-white shadow-md border-b-4 border-red-700 hover:brightness-105',
+    rappi: 'bg-black text-white hover:bg-slate-900 rounded-full font-black shadow-xl shadow-black/10 transition-all',
   };
 
   const sizeStyles = {
     sm: 'px-4 py-2 text-xs font-bold rounded-2xl gap-2',
     md: 'px-5 py-3 text-sm font-extrabold rounded-2xl gap-2.5',
-    lg: 'px-7 py-4 text-base font-black rounded-3xl gap-3',
+    lg: 'px-7 py-4 text-base font-black rounded-full gap-3',
   };
 
   return (
     <motion.button
       whileHover={{ y: -2 }}
-      whileTap={{ y: 3 }}
+      whileTap={{ y: 2 }}
       className={twMerge(
         clsx(
           'inline-flex items-center justify-center cursor-pointer select-none transition-all duration-150 active:shadow-none tracking-tight',

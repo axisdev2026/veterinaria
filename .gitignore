@@ -43,3 +43,5 @@ service-account.json
 
 # TypeScript incremental build info
 *.tsbuildinfo
+.vercel
+.env*

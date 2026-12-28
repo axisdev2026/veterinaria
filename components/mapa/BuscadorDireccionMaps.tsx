@@ -15,6 +15,7 @@ export interface DireccionCompleta {
   colonia?: string;
   codigo_postal?: string;
   ciudad?: string;
+  municipio?: string;
   estado?: string;
   lat?: number;
   lng?: number;
@@ -34,12 +35,17 @@ export interface BuscadorDireccionMapsProps {
 const datosDeComponentes = (componentes: google.maps.GeocoderAddressComponent[] = []): DireccionCompleta => {
   const comp = (tipo: string) => componentes.find((c) => c.types.includes(tipo));
   const sub = comp('sublocality_level_1') || comp('sublocality') || comp('neighborhood');
+  const municipio =
+    comp('administrative_area_level_2') ||
+    comp('administrative_area_level_3') ||
+    comp('locality');
   return {
     calle: comp('route')?.long_name || '',
     numero: comp('street_number')?.long_name || '',
     colonia: sub?.long_name || '',
     codigo_postal: comp('postal_code')?.long_name || '',
     ciudad: (comp('locality') || comp('postal_town') || comp('administrative_area_level_2'))?.long_name || '',
+    municipio: municipio?.long_name || '',
     estado: comp('administrative_area_level_1')?.long_name || '',
   };
 };
@@ -49,7 +55,7 @@ const componerDireccion = (v: DireccionCompleta = {}) =>
     [v.calle, v.numero].filter(Boolean).join(' '),
     v.colonia,
     v.codigo_postal,
-    v.ciudad,
+    v.municipio || v.ciudad,
     v.estado,
   ]
     .filter(Boolean)
@@ -189,10 +195,8 @@ export default function BuscadorDireccionMaps({
       },
       () => {
         setGpsStatus('error');
-        // Fallback GPS simulation
-        actualizarDesdePunto(19.3824, -99.1762);
       },
-      { enableHighAccuracy: true, timeout: 8000 }
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
     );
   };
 
@@ -206,6 +210,11 @@ export default function BuscadorDireccionMaps({
           {gpsStatus === 'success' && (
             <Badge3D variant="green" className="text-[9px]">
               GPS Conectado
+            </Badge3D>
+          )}
+          {gpsStatus === 'error' && (
+            <Badge3D variant="amber" className="text-[9px]">
+              Sin permiso de ubicación
             </Badge3D>
           )}
         </div>
@@ -238,6 +247,16 @@ export default function BuscadorDireccionMaps({
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3 pointer-events-none" />
         </div>
       </div>
+
+      {gpsStatus === 'error' && (
+        <div className="flex items-start gap-2 bg-rose-50 border border-rose-200 rounded-xl p-2.5 text-[11px] font-semibold text-rose-700">
+          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+          <span>
+            No pudimos obtener tu ubicación. Permite el acceso a la ubicación en tu navegador o
+            escribe tu dirección arriba / toca el mapa para fijar el PIN.
+          </span>
+        </div>
+      )}
 
       {/* MAPA BASE CON ESTILO SILVER UBER */}
       <MapaBase
