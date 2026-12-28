@@ -129,6 +129,9 @@ export interface Branch {
   lng: number | null;
   manager_name: string | null;
   is_active: boolean;
+  open_time: string;
+  close_time: string;
+  working_days: number[];
   created_at?: string;
 }
 
@@ -227,6 +230,55 @@ export interface PrescriptionRecord {
   end_date: string | null;
   instructions: string | null;
   created_at: string;
+}
+
+export interface VaccineRecord {
+  id: string;
+  pet_id: string;
+  name: string;
+  applied_at: string;
+  next_due_date: string | null;
+  notes: string | null;
+  vet_id: string | null;
+  vet_name: string | null;
+  created_at: string;
+}
+
+export interface DewormingRecord {
+  id: string;
+  pet_id: string;
+  product_name: string;
+  applied_at: string;
+  next_due_date: string | null;
+  weight_kg: number | null;
+  notes: string | null;
+  vet_id: string | null;
+  vet_name: string | null;
+  created_at: string;
+}
+
+export interface PetCarnet {
+  vaccines: VaccineRecord[];
+  dewormings: DewormingRecord[];
+}
+
+export interface NotificationItem {
+  id: string;
+  source: 'notification' | 'reminder' | string;
+  title: string;
+  body: string | null;
+  kind: string;
+  link: string | null;
+  due_at: string | null;
+  read_at: string | null;
+  created_at: string;
+  appointment_id: string | null;
+  pet_id: string | null;
+}
+
+export interface NotificationsCenter {
+  notifications: NotificationItem[];
+  reminders: NotificationItem[];
 }
 
 export interface ProfileLite {

@@ -5,7 +5,11 @@ import type {
   Branch,
   ConsultationRecord,
   CreateAppointmentInput,
+  DewormingRecord,
   FeedAppointment,
+  NotificationItem,
+  NotificationsCenter,
+  PetCarnet,
   PetRecord,
   PrescriptionRecord,
   ProductRecord,
@@ -13,6 +17,7 @@ import type {
   PromotionRecord,
   ServiceCatalogItem,
   StaffMember,
+  VaccineRecord,
 } from './types';
 
 const supabase = () => createClient();
@@ -45,9 +50,135 @@ export async function fetchAppointmentsFeed(): Promise<FeedAppointment[]> {
 export async function fetchBranches(): Promise<Branch[]> {
   const { data, error } = await supabase()
     .from('branches')
-    .select('id, name, address, phone, lat, lng, manager_name, is_active, created_at')
+    .select('id, name, address, phone, lat, lng, manager_name, is_active, open_time, close_time, working_days, created_at')
     .order('name');
   return unwrap(data as Branch[] | null, error, []);
+}
+
+export async function fetchAvailableSlots(input: {
+  branchId: string;
+  date: string;
+  durationMinutes?: number;
+  staffId?: string | null;
+  locationType?: AppointmentLocationType;
+  excludeAppointmentId?: string | null;
+}): Promise<string[]> {
+  const { data, error } = await supabase().rpc('get_available_slots', {
+    p_branch_id: input.branchId,
+    p_date: input.date,
+    p_duration_minutes: input.durationMinutes ?? 30,
+    p_staff_id: input.staffId ?? null,
+    p_location_type: input.locationType ?? 'clinic',
+    p_exclude_appointment_id: input.excludeAppointmentId ?? null,
+  });
+  if (error) throw new Error(error.message);
+  return Array.isArray(data) ? (data as string[]) : [];
+}
+
+export async function rescheduleAppointment(
+  appointmentId: string,
+  scheduledDate: string,
+  startTime: string
+): Promise<void> {
+  const { error } = await supabase().rpc('reschedule_appointment', {
+    p_appointment_id: appointmentId,
+    p_scheduled_date: scheduledDate,
+    p_scheduled_start_time: startTime,
+  });
+  if (error) throw new Error(error.message);
+}
+
+export async function fetchPetCarnet(petId: string): Promise<PetCarnet> {
+  const { data, error } = await supabase().rpc('get_pet_carnet', { p_pet_id: petId });
+  if (error) throw new Error(error.message);
+  const raw = (data ?? {}) as Partial<PetCarnet>;
+  return {
+    vaccines: (raw.vaccines ?? []) as VaccineRecord[],
+    dewormings: (raw.dewormings ?? []) as DewormingRecord[],
+  };
+}
+
+export async function createVaccine(input: {
+  petId: string;
+  name: string;
+  appliedAt: string;
+  nextDueDate: string | null;
+  notes: string | null;
+}): Promise<void> {
+  const client = supabase();
+  const {
+    data: { user },
+  } = await client.auth.getUser();
+  const { error } = await client.from('pet_vaccines').insert({
+    pet_id: input.petId,
+    name: input.name,
+    applied_at: input.appliedAt,
+    next_due_date: input.nextDueDate,
+    notes: input.notes,
+    vet_id: user?.id ?? null,
+  });
+  if (error) throw new Error(error.message);
+}
+
+export async function deleteVaccine(id: string): Promise<void> {
+  const { error } = await supabase().from('pet_vaccines').delete().eq('id', id);
+  if (error) throw new Error(error.message);
+}
+
+export async function createDeworming(input: {
+  petId: string;
+  productName: string;
+  appliedAt: string;
+  nextDueDate: string | null;
+  weightKg: number | null;
+  notes: string | null;
+}): Promise<void> {
+  const client = supabase();
+  const {
+    data: { user },
+  } = await client.auth.getUser();
+  const { error } = await client.from('pet_dewormings').insert({
+    pet_id: input.petId,
+    product_name: input.productName,
+    applied_at: input.appliedAt,
+    next_due_date: input.nextDueDate,
+    weight_kg: input.weightKg,
+    notes: input.notes,
+    vet_id: user?.id ?? null,
+  });
+  if (error) throw new Error(error.message);
+}
+
+export async function deleteDeworming(id: string): Promise<void> {
+  const { error } = await supabase().from('pet_dewormings').delete().eq('id', id);
+  if (error) throw new Error(error.message);
+}
+
+export async function fetchNotificationsCenter(): Promise<NotificationsCenter> {
+  const { data, error } = await supabase().rpc('get_notifications_center');
+  if (error) throw new Error(error.message);
+  const raw = (data ?? {}) as Partial<NotificationsCenter>;
+  return {
+    notifications: (raw.notifications ?? []) as NotificationItem[],
+    reminders: (raw.reminders ?? []) as NotificationItem[],
+  };
+}
+
+export async function markNotificationRead(id: string): Promise<void> {
+  const { error } = await supabase()
+    .from('notifications')
+    .update({ read_at: new Date().toISOString() })
+    .eq('id', id)
+    .is('read_at', null);
+  if (error) throw new Error(error.message);
+}
+
+export async function markAllNotificationsRead(): Promise<void> {
+  const { error } = await supabase()
+    .from('notifications')
+    .update({ read_at: new Date().toISOString() })
+    .is('read_at', null);
+  if (error) throw new Error(error.message);
 }
 
 export async function fetchServices(): Promise<ServiceCatalogItem[]> {
@@ -150,10 +281,19 @@ export async function createBranch(input: {
   lat: number | null;
   lng: number | null;
   manager_name: string | null;
+  open_time?: string;
+  close_time?: string;
+  working_days?: number[];
 }): Promise<Branch> {
   const { data, error } = await supabase()
     .from('branches')
-    .insert({ ...input, is_active: true })
+    .insert({
+      ...input,
+      open_time: input.open_time ?? '09:00',
+      close_time: input.close_time ?? '19:00',
+      working_days: input.working_days ?? [1, 2, 3, 4, 5, 6],
+      is_active: true,
+    })
     .select('*')
     .single();
   if (error) throw new Error(error.message);
@@ -162,7 +302,12 @@ export async function createBranch(input: {
 
 export async function updateBranch(
   id: string,
-  patch: Partial<Pick<Branch, 'name' | 'address' | 'phone' | 'lat' | 'lng' | 'manager_name' | 'is_active'>>
+  patch: Partial<
+    Pick<
+      Branch,
+      'name' | 'address' | 'phone' | 'lat' | 'lng' | 'manager_name' | 'is_active' | 'open_time' | 'close_time' | 'working_days'
+    >
+  >
 ): Promise<void> {
   const { error } = await supabase().from('branches').update(patch).eq('id', id);
   if (error) throw new Error(error.message);
@@ -433,6 +578,47 @@ export async function createPrescription(input: {
 }
 
 // ---------- Utilidades de formato ----------
+export function todayLocalISO(): string {
+  const d = new Date();
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}`;
+}
+
+export function addMinutesToTime(time: string, minutes: number): string {
+  const [h, m] = time.split(':').map(Number);
+  const total = h * 60 + m + minutes;
+  const hh = Math.floor(total / 60) % 24;
+  const mm = total % 60;
+  return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+}
+
+export function formatDateShort(dateStr: string | null | undefined): string {
+  if (!dateStr) return 'Sin fecha';
+  const [y, m, d] = dateStr.split('-').map(Number);
+  if (!y || !m || !d) return dateStr;
+  return new Date(y, m - 1, d).toLocaleDateString('es-MX', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
+}
+
+export const WEEKDAY_LABELS: Record<number, string> = {
+  1: 'Lun',
+  2: 'Mar',
+  3: 'Mié',
+  4: 'Jue',
+  5: 'Vie',
+  6: 'Sáb',
+  7: 'Dom',
+};
+
+export function branchHoursLabel(branch: { open_time?: string | null; close_time?: string | null } | null | undefined): string {
+  if (!branch?.open_time || !branch?.close_time) return '';
+  return `${branch.open_time.slice(0, 5)} – ${branch.close_time.slice(0, 5)}`;
+}
 export function formatMoney(value: number | null | undefined): string {
   return new Intl.NumberFormat('es-MX', {
     style: 'currency',

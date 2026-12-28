@@ -7,6 +7,7 @@ import { Button3D } from '@/components/ui/Button3D';
 import { Badge3D } from '@/components/ui/Badge3D';
 import { Input3D } from '@/components/ui/Input3D';
 import { PetImage } from '@/components/ui/PetImage';
+import PetCarnetPanel from '@/components/carnet/PetCarnetPanel';
 import { useOperations } from '@/lib/operations/OperationsContext';
 import * as api from '@/lib/operations/api';
 import type { ConsultationRecord, PetRecord, PrescriptionRecord } from '@/lib/operations/types';
@@ -49,7 +50,7 @@ interface RxRow {
 
 function PetsContent() {
   const searchParams = useSearchParams();
-  const { profile, branches } = useOperations();
+  const { profile, branches, refreshNotifications } = useOperations();
   const [pets, setPets] = useState<PetRecord[]>([]);
   const [consultations, setConsultations] = useState<ConsultationRecord[]>([]);
   const [prescriptions, setPrescriptions] = useState<PrescriptionRecord[]>([]);
@@ -429,6 +430,15 @@ function PetsContent() {
                   </div>
                 </div>
               </Card3D>
+
+              {/* Health carnet: vaccines & dewormings */}
+              <PetCarnetPanel
+                pet={selectedPet}
+                ownerName={selectedOwner?.full_name ?? null}
+                ownerPhone={selectedOwner?.phone ?? null}
+                canEdit={canEditClinical}
+                onChanged={() => void refreshNotifications()}
+              />
 
               {/* New consultation */}
               {canEditClinical && (

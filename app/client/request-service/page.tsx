@@ -68,7 +68,11 @@ function RequestServiceContent() {
   }));
   const [selectedServices, setSelectedServices] = useState<string[]>([]);
   const [selectedDate, setSelectedDate] = useState(todayISO());
-  const [selectedTime, setSelectedTime] = useState('10:00');
+  const [selectedTime, setSelectedTime] = useState('');
+  const [availableSlots, setAvailableSlots] = useState<string[]>([]);
+  const [slotsLoading, setSlotsLoading] = useState(false);
+  const [slotsError, setSlotsError] = useState<string | null>(null);
+  const [slotsVersion, setSlotsVersion] = useState(0);
   const [selectedVetId, setSelectedVetId] = useState<string>('');
   const [paymentMethod, setPaymentMethod] = useState<'cash' | 'card' | 'online'>('cash');
   const [notes, setNotes] = useState('');
@@ -139,7 +143,43 @@ function RequestServiceContent() {
     );
   };
 
-  const timeSlots = ['09:00', '10:00', '11:00', '12:00', '13:00', '16:00', '17:00', '18:00'];
+  // Horarios disponibles reales según sucursal, fecha, duración, veterinario y citas existentes
+  useEffect(() => {
+    if (step !== 4 || !branchId || !selectedDate) {
+      setAvailableSlots([]);
+      setSlotsLoading(false);
+      setSlotsError(null);
+      return;
+    }
+    let active = true;
+    setSlotsLoading(true);
+    setSlotsError(null);
+    api
+      .fetchAvailableSlots({
+        branchId,
+        date: selectedDate,
+        durationMinutes: totalDuration,
+        staffId: selectedVetId || null,
+        locationType,
+      })
+      .then((list) => {
+        if (!active) return;
+        setAvailableSlots(list);
+        setSelectedTime((prev) => (prev && list.includes(prev) ? prev : list[0] ?? ''));
+      })
+      .catch((err) => {
+        if (!active) return;
+        setAvailableSlots([]);
+        setSelectedTime('');
+        setSlotsError(err instanceof Error ? err.message : 'No se pudieron consultar los horarios disponibles.');
+      })
+      .finally(() => {
+        if (active) setSlotsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [step, branchId, selectedDate, totalDuration, selectedVetId, locationType, slotsVersion]);
 
   const canContinue = (() => {
     if (step === 1) return Boolean(selectedPetId);
@@ -151,12 +191,12 @@ function RequestServiceContent() {
       return true;
     }
     if (step === 3) return selectedServices.length > 0;
-    if (step === 4) return Boolean(selectedDate && selectedTime);
+    if (step === 4) return Boolean(selectedDate && selectedTime && !slotsLoading);
     return false;
   })();
 
   const handleSubmit = async () => {
-    if (!selectedPetId || !branchId || selectedServices.length === 0) return;
+    if (!selectedPetId || !branchId || selectedServices.length === 0 || !selectedTime) return;
     setSubmitting(true);
     setError(null);
     try {
@@ -181,6 +221,7 @@ function RequestServiceContent() {
       router.push(`/client/tracking/${appointmentId}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo crear la cita. Intenta de nuevo.');
+      setSlotsVersion((v) => v + 1);
     } finally {
       setSubmitting(false);
     }
@@ -312,6 +353,9 @@ function RequestServiceContent() {
                   <p className="text-[10px] font-semibold text-slate-500 flex items-center gap-1 mt-0.5">
                     <MapPin className="w-3 h-3 shrink-0" /> {b.address}
                   </p>
+                  <p className="text-[10px] font-bold text-emerald-600 flex items-center gap-1 mt-1">
+                    <Clock className="w-3 h-3 shrink-0" /> Horario {api.branchHoursLabel(b)} · {b.working_days?.length ?? 0} día(s) por semana
+                  </p>
                 </button>
               ))}
             </div>
@@ -375,33 +419,67 @@ function RequestServiceContent() {
       {/* Step 4: Date, time, vet, payment */}
       {step === 4 && (
         <div className="flex flex-col gap-4">
-          <div className="grid grid-cols-2 gap-2.5">
-            <div>
-              <label className="text-[10px] font-black uppercase tracking-wider text-slate-400 flex items-center gap-1 mb-1.5">
-                <Calendar className="w-3.5 h-3.5" /> Fecha
+          <div>
+            <label className="text-[10px] font-black uppercase tracking-wider text-slate-400 flex items-center gap-1 mb-1.5">
+              <Calendar className="w-3.5 h-3.5" /> Fecha
+            </label>
+            <input
+              type="date"
+              min={todayISO()}
+              value={selectedDate}
+              onChange={(e) => setSelectedDate(e.target.value)}
+              className="w-full rounded-2xl border-2 border-slate-100 bg-white p-3 text-xs font-black text-slate-800 outline-none focus:border-pawsBlue-400"
+            />
+          </div>
+
+          <div>
+            <div className="flex items-center justify-between gap-2 mb-1.5">
+              <label className="text-[10px] font-black uppercase tracking-wider text-slate-400 flex items-center gap-1">
+                <Clock className="w-3.5 h-3.5" /> Horarios disponibles
               </label>
-              <input
-                type="date"
-                min={todayISO()}
-                value={selectedDate}
-                onChange={(e) => setSelectedDate(e.target.value)}
-                className="w-full rounded-2xl border-2 border-slate-100 bg-white p-3 text-xs font-black text-slate-800 outline-none focus:border-pawsBlue-400"
-              />
+              {selectedBranch && (
+                <span className="text-[9px] font-black text-emerald-600">
+                  {api.branchHoursLabel(selectedBranch)} · duración {totalDuration} min
+                </span>
+              )}
             </div>
-            <div>
-              <label className="text-[10px] font-black uppercase tracking-wider text-slate-400 flex items-center gap-1 mb-1.5">
-                <Clock className="w-3.5 h-3.5" /> Hora
-              </label>
-              <select
-                value={selectedTime}
-                onChange={(e) => setSelectedTime(e.target.value)}
-                className="w-full rounded-2xl border-2 border-slate-100 bg-white p-3 text-xs font-black text-slate-800 outline-none focus:border-pawsBlue-400"
-              >
-                {timeSlots.map((t) => (
-                  <option key={t} value={t}>{t} h</option>
+
+            {slotsLoading ? (
+              <div className="flex items-center justify-center gap-2 bg-white border-2 border-slate-100 rounded-2xl py-5 text-slate-400">
+                <Loader2 className="w-4 h-4 animate-spin" />
+                <span className="text-[10px] font-black uppercase">Buscando horarios libres...</span>
+              </div>
+            ) : slotsError ? (
+              <div className="bg-rose-50 border border-rose-200 text-rose-700 rounded-2xl p-3 text-[11px] font-bold">
+                {slotsError}
+              </div>
+            ) : availableSlots.length === 0 ? (
+              <div className="bg-amber-50 border border-amber-200 text-amber-800 rounded-2xl p-3 text-[11px] font-bold">
+                No hay horarios disponibles para esta fecha{selectedVet ? ` con ${selectedVet.full_name}` : ''}. Prueba otro día, sucursal u otro veterinario.
+              </div>
+            ) : (
+              <div className="grid grid-cols-4 gap-2">
+                {availableSlots.map((t) => (
+                  <button
+                    key={t}
+                    type="button"
+                    onClick={() => setSelectedTime(t)}
+                    className={`py-2.5 rounded-2xl border-2 text-[11px] font-black transition ${
+                      selectedTime === t
+                        ? 'bg-pawsBlue-500 border-pawsBlue-500 text-white shadow-btn-paws'
+                        : 'bg-white border-slate-100 text-slate-700 hover:border-pawsBlue-200'
+                    }`}
+                  >
+                    {t}
+                  </button>
                 ))}
-              </select>
-            </div>
+              </div>
+            )}
+            {selectedTime && !slotsLoading && (
+              <p className="text-[10px] font-bold text-slate-500 mt-1.5">
+                Horario elegido: <span className="text-pawsBlue-600">{selectedTime} a {addMinutesToTime(selectedTime, totalDuration)} h</span>
+              </p>
+            )}
           </div>
 
           <div>
@@ -522,6 +600,14 @@ function RequestServiceContent() {
             <div className="flex justify-between gap-2">
               <span>Veterinario</span>
               <span className="text-slate-900 font-black">{selectedVet.full_name}</span>
+            </div>
+          )}
+          {selectedDate && selectedTime && (
+            <div className="flex justify-between gap-2">
+              <span>Fecha y hora</span>
+              <span className="text-slate-900 font-black text-right">
+                {api.formatDateShort(selectedDate)} · {selectedTime} h
+              </span>
             </div>
           )}
           {chosenServices.length > 0 && (

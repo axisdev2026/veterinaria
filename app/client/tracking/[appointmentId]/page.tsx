@@ -30,6 +30,8 @@ import {
   Navigation,
   Building2,
   RefreshCw,
+  CalendarClock,
+  X,
 } from 'lucide-react';
 
 const STATUS_FLOW: AppointmentStatus[] = [
@@ -47,9 +49,16 @@ const STATUS_FLOW: AppointmentStatus[] = [
 function TrackingContent() {
   const params = useParams<{ appointmentId: string }>();
   const appointmentId = params.appointmentId;
-  const { feed, feedLoading, setStatus, changeModality, refreshFeed } = useOperations();
+  const { feed, feedLoading, setStatus, changeModality, refreshFeed, reschedule } = useOperations();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showReschedule, setShowReschedule] = useState(false);
+  const [rescheduleDate, setRescheduleDate] = useState('');
+  const [rescheduleTime, setRescheduleTime] = useState('');
+  const [rescheduleSlots, setRescheduleSlots] = useState<string[]>([]);
+  const [rescheduleLoading, setRescheduleLoading] = useState(false);
+  const [rescheduleError, setRescheduleError] = useState<string | null>(null);
+  const [rescheduleSaving, setRescheduleSaving] = useState(false);
 
   const appointment = useMemo(
     () => feed.find((a) => a.id === appointmentId) ?? null,
@@ -73,6 +82,67 @@ function TrackingContent() {
     }
     return { lat: 19.3824, lng: -99.1762 };
   }, [appointment]);
+
+  useEffect(() => {
+    if (!showReschedule || !appointment || !appointment.branch_id || !rescheduleDate) {
+      setRescheduleSlots([]);
+      return;
+    }
+    const [sh, sm] = appointment.scheduled_start_time.split(':').map(Number);
+    const [eh, em] = appointment.scheduled_end_time.split(':').map(Number);
+    const duration = Math.max(15, eh * 60 + em - (sh * 60 + sm));
+    let active = true;
+    setRescheduleLoading(true);
+    setRescheduleError(null);
+    api
+      .fetchAvailableSlots({
+        branchId: appointment.branch_id,
+        date: rescheduleDate,
+        durationMinutes: duration,
+        staffId: appointment.assigned_staff_id,
+        locationType: appointment.location_type,
+        excludeAppointmentId: appointment.id,
+      })
+      .then((list) => {
+        if (!active) return;
+        setRescheduleSlots(list);
+        setRescheduleTime((prev) => (prev && list.includes(prev) ? prev : list[0] ?? ''));
+      })
+      .catch((err) => {
+        if (!active) return;
+        setRescheduleSlots([]);
+        setRescheduleTime('');
+        setRescheduleError(err instanceof Error ? err.message : 'No se pudieron consultar los horarios.');
+      })
+      .finally(() => {
+        if (active) setRescheduleLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [showReschedule, appointment, rescheduleDate]);
+
+  const openReschedule = () => {
+    if (!appointment) return;
+    setRescheduleDate(appointment.scheduled_date);
+    setRescheduleTime('');
+    setRescheduleError(null);
+    setShowReschedule(true);
+  };
+
+  const handleReschedule = async () => {
+    if (!appointment || !rescheduleDate || !rescheduleTime) return;
+    setRescheduleSaving(true);
+    setRescheduleError(null);
+    try {
+      await reschedule(appointment.id, rescheduleDate, rescheduleTime);
+      setShowReschedule(false);
+    } catch (err) {
+      setRescheduleError(err instanceof Error ? err.message : 'No se pudo reprogramar la cita.');
+    } finally {
+      setRescheduleSaving(false);
+    }
+  };
 
   const handleCancel = async () => {
     if (!appointment) return;
@@ -319,6 +389,97 @@ function TrackingContent() {
               >
                 Cambiar a domicilio
               </Button3D>
+            )}
+          </div>
+        )}
+
+        {canCancel && (
+          <div className="flex flex-col gap-2">
+            <Button3D
+              variant="outline"
+              size="sm"
+              fullWidth
+              disabled={busy}
+              onClick={() => (showReschedule ? setShowReschedule(false) : openReschedule())}
+              icon={<CalendarClock className="w-4 h-4" />}
+            >
+              {showReschedule ? 'Cerrar reprogramación' : 'Reprogramar cita'}
+            </Button3D>
+
+            {showReschedule && (
+              <div className="bg-white rounded-3xl border-2 border-pawsBlue-100 p-4 flex flex-col gap-3">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[10px] font-black uppercase tracking-wider text-pawsBlue-500 flex items-center gap-1.5">
+                    <CalendarClock className="w-3.5 h-3.5" /> Elegir nuevo horario
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setShowReschedule(false)}
+                    className="w-7 h-7 rounded-lg bg-slate-100 text-slate-500 flex items-center justify-center"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+                {rescheduleError && (
+                  <div className="bg-rose-50 border border-rose-200 text-rose-700 rounded-2xl p-2.5 text-[11px] font-bold flex items-start gap-2">
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" /> {rescheduleError}
+                  </div>
+                )}
+                <div>
+                  <label className="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-1.5">
+                    Nueva fecha
+                  </label>
+                  <input
+                    type="date"
+                    min={api.todayLocalISO()}
+                    value={rescheduleDate}
+                    onChange={(e) => setRescheduleDate(e.target.value)}
+                    className="w-full rounded-2xl border-2 border-slate-100 bg-white p-3 text-xs font-black text-slate-800 outline-none focus:border-pawsBlue-400"
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-1.5">
+                    Horarios disponibles
+                  </label>
+                  {rescheduleLoading ? (
+                    <div className="flex items-center justify-center gap-2 bg-slate-50 rounded-2xl py-4 text-slate-400">
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span className="text-[10px] font-black uppercase">Buscando horarios...</span>
+                    </div>
+                  ) : rescheduleSlots.length === 0 ? (
+                    <div className="bg-amber-50 border border-amber-200 text-amber-800 rounded-2xl p-3 text-[11px] font-bold">
+                      No hay horarios disponibles para esa fecha. Prueba otro día.
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-4 gap-2">
+                      {rescheduleSlots.map((t) => (
+                        <button
+                          key={t}
+                          type="button"
+                          onClick={() => setRescheduleTime(t)}
+                          className={`py-2.5 rounded-2xl border-2 text-[11px] font-black transition ${
+                            rescheduleTime === t
+                              ? 'bg-pawsBlue-500 border-pawsBlue-500 text-white shadow-btn-paws'
+                              : 'bg-white border-slate-100 text-slate-700'
+                          }`}
+                        >
+                          {t}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                <Button3D
+                  variant="blue"
+                  size="sm"
+                  fullWidth
+                  disabled={rescheduleSaving || rescheduleLoading || !rescheduleDate || !rescheduleTime}
+                  onClick={() => void handleReschedule()}
+                  icon={rescheduleSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
+                >
+                  {rescheduleSaving ? 'Guardando...' : 'Confirmar nuevo horario'}
+                </Button3D>
+              </div>
             )}
           </div>
         )}

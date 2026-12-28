@@ -7,6 +7,7 @@ import { Marker } from '@react-google-maps/api';
 import MapaBase from '@/components/mapa/MapaBase';
 import { PetImage } from '@/components/ui/PetImage';
 import { Button3D } from '@/components/ui/Button3D';
+import NotificationCenter from '@/components/notifications/NotificationCenter';
 import { useOperations } from '@/lib/operations/OperationsContext';
 import * as api from '@/lib/operations/api';
 import { createClient } from '@/lib/supabase/client';
@@ -220,6 +221,7 @@ function DriverContent() {
           </div>
         </div>
         <div className="flex items-center gap-2">
+          <NotificationCenter variant="driver" panelSide="right" />
           <button
             onClick={() => void refreshFeed()}
             className="w-9 h-9 rounded-xl bg-slate-800 border border-slate-700 flex items-center justify-center text-slate-300"

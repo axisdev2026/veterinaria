@@ -14,6 +14,7 @@ import {
   LogOut,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
+import NotificationCenter from '@/components/notifications/NotificationCenter';
 
 interface ClientShellProps {
   children: React.ReactNode;
@@ -92,6 +93,7 @@ export default function ClientShell({ children, address, fullName, avatarUrl }: 
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            <NotificationCenter variant="client" panelSide="right" />
             <Link
               href="/"
               className="w-9 h-9 rounded-2xl bg-white/20 backdrop-blur-md flex items-center justify-center text-white hover:bg-white/30 border border-white/30 transition-all"

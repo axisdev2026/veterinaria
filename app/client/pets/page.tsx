@@ -6,6 +6,7 @@ import { Card3D } from '@/components/ui/Card3D';
 import { Button3D } from '@/components/ui/Button3D';
 import { Badge3D } from '@/components/ui/Badge3D';
 import { PetImage } from '@/components/ui/PetImage';
+import PetCarnetPanel from '@/components/carnet/PetCarnetPanel';
 import { useOperations } from '@/lib/operations/OperationsContext';
 import * as api from '@/lib/operations/api';
 import {
@@ -36,7 +37,7 @@ import {
 } from 'lucide-react';
 
 export default function ClientPetsPage() {
-  const { profile, feed, feedLoading, refreshFeed } = useOperations();
+  const { profile, feed, feedLoading, refreshFeed, refreshNotifications } = useOperations();
   const [pets, setPets] = useState<PetRecord[]>([]);
   const [consultations, setConsultations] = useState<ConsultationRecord[]>([]);
   const [prescriptions, setPrescriptions] = useState<PrescriptionRecord[]>([]);
@@ -330,6 +331,22 @@ export default function ClientPetsPage() {
               </div>
             ))}
           </div>
+        </section>
+      )}
+
+      {/* Health carnet of selected pet */}
+      {selectedPet && (
+        <section className="flex flex-col gap-2.5">
+          <h2 className="text-sm font-black text-slate-900 flex items-center gap-2">
+            <FileText className="w-4 h-4 text-pawsBlue-500" /> Carnet de salud de {selectedPet.name}
+          </h2>
+          <PetCarnetPanel
+            pet={selectedPet}
+            ownerName={profile?.full_name ?? null}
+            ownerPhone={profile?.phone ?? null}
+            canEdit={false}
+            onChanged={() => void refreshNotifications()}
+          />
         </section>
       )}
 

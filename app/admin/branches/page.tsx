@@ -61,6 +61,9 @@ function BranchesContent() {
   const [managerName, setManagerName] = useState('');
   const [lat, setLat] = useState<number | null>(null);
   const [lng, setLng] = useState<number | null>(null);
+  const [openTime, setOpenTime] = useState('09:00');
+  const [closeTime, setCloseTime] = useState('19:00');
+  const [workingDays, setWorkingDays] = useState<number[]>([1, 2, 3, 4, 5, 6]);
   const [addressInfo, setAddressInfo] = useState<DireccionCompleta>({});
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -90,6 +93,9 @@ function BranchesContent() {
     setManagerName('');
     setLat(null);
     setLng(null);
+    setOpenTime('09:00');
+    setCloseTime('19:00');
+    setWorkingDays([1, 2, 3, 4, 5, 6]);
     setAddressInfo({});
     setError(null);
     setShowForm(true);
@@ -103,15 +109,32 @@ function BranchesContent() {
     setManagerName(branch.manager_name ?? '');
     setLat(branch.lat);
     setLng(branch.lng);
+    setOpenTime((branch.open_time ?? '09:00').slice(0, 5));
+    setCloseTime((branch.close_time ?? '19:00').slice(0, 5));
+    setWorkingDays(branch.working_days?.length ? branch.working_days : [1, 2, 3, 4, 5, 6]);
     setAddressInfo({ formatted_address: branch.address, lat: branch.lat ?? undefined, lng: branch.lng ?? undefined });
     setError(null);
     setShowForm(true);
+  };
+
+  const toggleWorkingDay = (day: number) => {
+    setWorkingDays((prev) =>
+      prev.includes(day) ? prev.filter((d) => d !== day) : [...prev, day].sort((a, b) => a - b)
+    );
   };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim() || !address.trim()) {
       setError('Nombre y dirección son obligatorios.');
+      return;
+    }
+    if (workingDays.length === 0) {
+      setError('Selecciona al menos un día de atención.');
+      return;
+    }
+    if (closeTime <= openTime) {
+      setError('La hora de cierre debe ser posterior a la de apertura.');
       return;
     }
     setSaving(true);
@@ -126,6 +149,9 @@ function BranchesContent() {
           manager_name: managerName.trim() || null,
           lat,
           lng,
+          open_time: openTime,
+          close_time: closeTime,
+          working_days: workingDays,
         });
         setSuccess('Sucursal actualizada.');
       } else {
@@ -136,6 +162,9 @@ function BranchesContent() {
           manager_name: managerName.trim() || null,
           lat,
           lng,
+          open_time: openTime,
+          close_time: closeTime,
+          working_days: workingDays,
         });
         setSuccess('Sucursal creada.');
       }
@@ -266,6 +295,53 @@ function BranchesContent() {
               <Input3D label="Latitud" type="number" step="0.000001" value={lat ?? ''} onChange={(e) => setLat(e.target.value ? Number(e.target.value) : null)} />
               <Input3D label="Longitud" type="number" step="0.000001" value={lng ?? ''} onChange={(e) => setLng(e.target.value ? Number(e.target.value) : null)} />
             </div>
+            <div className="bg-slate-50 rounded-2xl border border-slate-100 p-3.5 flex flex-col gap-3">
+              <p className="text-[10px] font-black uppercase tracking-wider text-slate-500">
+                Horario de atención (se usa para calcular disponibilidad real)
+              </p>
+              <div className="grid grid-cols-2 gap-3 max-w-xs">
+                <label className="flex flex-col gap-1 text-[10px] font-black uppercase text-slate-500">
+                  Apertura
+                  <input
+                    type="time"
+                    value={openTime}
+                    onChange={(e) => setOpenTime(e.target.value)}
+                    className="rounded-xl border-2 border-white bg-white p-2.5 text-xs font-black text-slate-800 outline-none focus:border-pawsBlue-400"
+                  />
+                </label>
+                <label className="flex flex-col gap-1 text-[10px] font-black uppercase text-slate-500">
+                  Cierre
+                  <input
+                    type="time"
+                    value={closeTime}
+                    onChange={(e) => setCloseTime(e.target.value)}
+                    className="rounded-xl border-2 border-white bg-white p-2.5 text-xs font-black text-slate-800 outline-none focus:border-pawsBlue-400"
+                  />
+                </label>
+              </div>
+              <div>
+                <p className="text-[10px] font-black uppercase text-slate-500 mb-1.5">Días de atención</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {[1, 2, 3, 4, 5, 6, 7].map((day) => {
+                    const active = workingDays.includes(day);
+                    return (
+                      <button
+                        key={day}
+                        type="button"
+                        onClick={() => toggleWorkingDay(day)}
+                        className={`px-3 py-1.5 rounded-xl text-[10px] font-black border-2 transition ${
+                          active
+                            ? 'bg-pawsBlue-500 border-pawsBlue-500 text-white'
+                            : 'bg-white border-slate-200 text-slate-500'
+                        }`}
+                      >
+                        {api.WEEKDAY_LABELS[day]}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
             <div className="flex justify-end gap-2">
               <Button3D type="button" variant="outline" size="sm" onClick={() => setShowForm(false)}>Cancelar</Button3D>
               <Button3D type="submit" variant="blue" size="sm" disabled={saving} icon={saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}>
@@ -318,6 +394,13 @@ function BranchesContent() {
                 {branch.manager_name && (
                   <span className="flex items-center gap-1.5"><User className="w-3.5 h-3.5 text-slate-400" /> {branch.manager_name}</span>
                 )}
+                <span className="flex items-center gap-1.5">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
+                  {api.branchHoursLabel(branch)} ·{' '}
+                  {(branch.working_days?.length ? [...branch.working_days].sort((a, b) => a - b) : [])
+                    .map((d) => api.WEEKDAY_LABELS[d] ?? d)
+                    .join(', ') || 'Sin días configurados'}
+                </span>
                 <span className="text-[10px] text-slate-400">
                   {branch.lat && branch.lng ? `GPS: ${branch.lat.toFixed(4)}, ${branch.lng.toFixed(4)}` : 'Sin coordenadas GPS'}
                 </span>

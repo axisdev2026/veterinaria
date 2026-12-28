@@ -7,6 +7,7 @@ import { Badge3D } from '@/components/ui/Badge3D';
 import { Button3D } from '@/components/ui/Button3D';
 import { createClient } from '@/lib/supabase/client';
 import { roleLabel } from '@/lib/operations/api';
+import NotificationCenter from '@/components/notifications/NotificationCenter';
 import {
   Stethoscope,
   LayoutDashboard,
@@ -97,12 +98,15 @@ export default function AdminShell({ children, profile }: AdminShellProps) {
           </div>
           <span className="font-black text-lg text-slate-900">VetCare Partner</span>
         </div>
-        <button
-          onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-          className="p-2 rounded-xl bg-slate-100 text-slate-700"
-        >
-          {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
-        </button>
+        <div className="flex items-center gap-2">
+          <NotificationCenter variant="admin" panelSide="right" />
+          <button
+            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+            className="p-2 rounded-xl bg-slate-100 text-slate-700"
+          >
+            {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+          </button>
+        </div>
       </div>
 
       <aside
@@ -129,10 +133,11 @@ export default function AdminShell({ children, profile }: AdminShellProps) {
             <div className={`w-9 h-9 rounded-xl flex items-center justify-center font-black shrink-0 text-white ${roleColor}`}>
               {initials || 'U'}
             </div>
-            <div className="flex flex-col min-w-0">
+            <div className="flex flex-col min-w-0 flex-1">
               <span className="text-[10px] font-black uppercase text-slate-400 tracking-wider">Rol autenticado</span>
               <span className="text-xs font-black text-slate-800 truncate">{roleLabel(role)}</span>
             </div>
+            <NotificationCenter variant="admin" panelSide="left" />
           </div>
 
           <nav className="flex flex-col gap-1.5 overflow-y-auto pr-1 h-[46vh] scrollbar-none">
