@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { redirect } from 'next/navigation';
 import { requireRole } from '@/lib/auth/guards';
+import { OperationsProvider } from '@/lib/operations/OperationsContext';
 import ClientShell from './ClientShell';
 
 export default async function ClientLayout({ children }: { children: ReactNode }) {
@@ -10,5 +11,15 @@ export default async function ClientLayout({ children }: { children: ReactNode }
     redirect('/onboarding');
   }
 
-  return <ClientShell>{children}</ClientShell>;
+  return (
+    <OperationsProvider>
+      <ClientShell
+        address={profile.address ?? ''}
+        fullName={profile.full_name ?? ''}
+        avatarUrl={profile.avatar_url ?? null}
+      >
+        {children}
+      </ClientShell>
+    </OperationsProvider>
+  );
 }

@@ -63,6 +63,29 @@ export async function middleware(request: NextRequest) {
     return redirectTo(request, home);
   }
 
+  // RBAC real por subruta de administración (el menú también se filtra, pero esto protege la URL).
+  if (pathname.startsWith('/admin') && role) {
+    const managerOnly = ['/admin/branches', '/admin/finances', '/admin/tracking'];
+    const clinicalOnly = ['/admin/pets'];
+    const adminOnly = ['/admin/promotions', '/admin/whatsapp'];
+
+    if (adminOnly.some((p) => pathname === p || pathname.startsWith(`${p}/`)) && role !== 'admin') {
+      return redirectTo(request, home);
+    }
+    if (
+      managerOnly.some((p) => pathname === p || pathname.startsWith(`${p}/`)) &&
+      !['admin', 'manager'].includes(role)
+    ) {
+      return redirectTo(request, home);
+    }
+    if (
+      clinicalOnly.some((p) => pathname === p || pathname.startsWith(`${p}/`)) &&
+      !['admin', 'manager', 'vet'].includes(role)
+    ) {
+      return redirectTo(request, home);
+    }
+  }
+
   if (pathname.startsWith('/client') && role !== 'client') {
     return redirectTo(request, home);
   }

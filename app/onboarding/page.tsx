@@ -35,6 +35,10 @@ import {
   Mail,
   Home,
   MapPinned,
+  Calendar,
+  ShieldCheck,
+  AlertCircle,
+  FileText
 } from 'lucide-react';
 
 type PetSpecies = 'dog' | 'cat' | 'bird' | 'rabbit' | 'reptile' | 'rodent' | 'other';
@@ -176,9 +180,13 @@ function OnboardingContent() {
   const router = useRouter();
   const [step, setStep] = useState<1 | 2>(1);
 
-  // Cuenta / datos generales del cliente
+  // Datos estructurados del cliente (Nombres, Apellidos, Fecha Nacimiento, CURP)
   const [email, setEmail] = useState('');
-  const [ownerName, setOwnerName] = useState('');
+  const [firstName, setFirstName] = useState('');
+  const [paternalSurname, setPaternalSurname] = useState('');
+  const [maternalSurname, setMaternalSurname] = useState('');
+  const [clientBirthDate, setClientBirthDate] = useState('');
+  const [curp, setCurp] = useState('');
   const [phone, setPhone] = useState('');
   const [existingAvatarUrl, setExistingAvatarUrl] = useState('');
   const [clientPhotoFile, setClientPhotoFile] = useState<File | null>(null);
@@ -195,11 +203,14 @@ function OnboardingContent() {
   const [lat, setLat] = useState<number | null>(null);
   const [lng, setLng] = useState<number | null>(null);
 
-  // Mascota
+  // Mascota (Fecha de nacimiento + Calculadora de edad + Modo manual)
   const [petName, setPetName] = useState('');
   const [species, setSpecies] = useState<PetSpecies>('dog');
   const [breed, setBreed] = useState('');
-  const [age, setAge] = useState('');
+  const [petBirthDate, setPetBirthDate] = useState('');
+  const [isManualPetAge, setIsManualPetAge] = useState(false);
+  const [manualYears, setManualYears] = useState('0');
+  const [manualMonths, setManualMonths] = useState('0');
   const [weight, setWeight] = useState('');
   const [allergies, setAllergies] = useState('');
   const [petPhotoFile, setPetPhotoFile] = useState<File | null>(null);
@@ -210,6 +221,37 @@ function OnboardingContent() {
   const [errorMsg, setErrorMsg] = useState('');
 
   const municipiosDisponibles = useMemo(() => getMunicipios(estado), [estado]);
+
+  // Calculadora automática de edad en tiempo real (Años y Meses)
+  const calculatedPetAgeString = useMemo(() => {
+    if (isManualPetAge) {
+      const y = parseInt(manualYears, 10) || 0;
+      const m = parseInt(manualMonths, 10) || 0;
+      if (y === 0 && m === 0) return 'Recién nacido';
+      const yearText = y > 0 ? `${y} ${y === 1 ? 'año' : 'años'}` : '';
+      const monthText = m > 0 ? `${m} ${m === 1 ? 'mes' : 'meses'}` : '';
+      return [yearText, monthText].filter(Boolean).join(' y ');
+    }
+
+    if (!petBirthDate) return '';
+    const birth = new Date(petBirthDate);
+    const now = new Date();
+    if (isNaN(birth.getTime())) return '';
+
+    let years = now.getFullYear() - birth.getFullYear();
+    let months = now.getMonth() - birth.getMonth();
+    if (now.getDate() < birth.getDate()) {
+      months--;
+    }
+    if (months < 0) {
+      years--;
+      months += 12;
+    }
+    if (years <= 0 && months <= 0) return 'Recién nacido (menos de 1 mes)';
+    const yearText = years > 0 ? `${years} ${years === 1 ? 'año' : 'años'}` : '';
+    const monthText = months > 0 ? `${months} ${months === 1 ? 'mes' : 'meses'}` : '';
+    return [yearText, monthText].filter(Boolean).join(' y ');
+  }, [petBirthDate, isManualPetAge, manualYears, manualMonths]);
 
   // Precarga los datos que ya existen (por ejemplo, nombre/foto de Google).
   useEffect(() => {
@@ -237,16 +279,26 @@ function OnboardingContent() {
       const { data: profile } = await supabase
         .from('profiles')
         .select(
-          'full_name, phone, avatar_url, state, municipality, neighborhood, postal_code, street, ext_number, lat, lng'
+          'full_name, first_name, paternal_surname, maternal_surname, birth_date, curp, phone, avatar_url, state, municipality, neighborhood, postal_code, street, ext_number, lat, lng'
         )
         .eq('id', user.id)
         .maybeSingle();
 
       if (!active) return;
 
-      if (profile?.full_name) setOwnerName(profile.full_name);
-      else if (metaName) setOwnerName(metaName);
+      if (profile?.first_name) setFirstName(profile.first_name);
+      if (profile?.paternal_surname) setPaternalSurname(profile.paternal_surname);
+      if (profile?.maternal_surname) setMaternalSurname(profile.maternal_surname);
 
+      if (!profile?.first_name && metaName) {
+        const parts = metaName.split(' ');
+        setFirstName(parts[0] || '');
+        if (parts.length > 1) setPaternalSurname(parts[1] || '');
+        if (parts.length > 2) setMaternalSurname(parts.slice(2).join(' ') || '');
+      }
+
+      if (profile?.birth_date) setClientBirthDate(profile.birth_date);
+      if (profile?.curp) setCurp(profile.curp);
       if (profile?.phone) setPhone(profile.phone);
       setExistingAvatarUrl(profile?.avatar_url || metaAvatar || '');
 
@@ -353,6 +405,13 @@ function OnboardingContent() {
 
   const handleGoToPet = (e: React.FormEvent) => {
     e.preventDefault();
+    setErrorMsg('');
+
+    if (curp && curp.trim().length !== 18) {
+      setErrorMsg('La CURP debe tener exactamente 18 caracteres en formato oficial.');
+      return;
+    }
+
     setStep(2);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -376,7 +435,28 @@ function OnboardingContent() {
         return;
       }
 
-      const fullName = ownerName.trim();
+      const cleanCurp = curp.trim().toUpperCase();
+
+      // Validación Anti-Duplicado por CURP antes de guardar
+      if (cleanCurp) {
+        const { data: existingProfile } = await supabase
+          .from('profiles')
+          .select('id, full_name')
+          .eq('curp', cleanCurp)
+          .neq('id', user.id)
+          .maybeSingle();
+
+        if (existingProfile) {
+          setErrorMsg(`⚠️ Esta CURP ya se encuentra registrada a nombre de ${existingProfile.full_name}. Para evitar registros duplicados, por favor verifica tus datos o inicia sesión.`);
+          setSaving(false);
+          return;
+        }
+      }
+
+      const fullName = [firstName.trim(), paternalSurname.trim(), maternalSurname.trim()]
+        .filter(Boolean)
+        .join(' ');
+
       const phoneValue = phone.trim() || null;
       const direccion =
         [
@@ -389,7 +469,7 @@ function OnboardingContent() {
           .filter(Boolean)
           .join(', ') || null;
 
-      // 1. Subir fotos (si el usuario eligió nuevas)
+      // 1. Subir fotos
       const [avatarUrl, petPhotoUrl] = await Promise.all([
         clientPhotoFile
           ? uploadImage({ file: clientPhotoFile, userId: user.id, kind: 'cliente' })
@@ -399,9 +479,14 @@ function OnboardingContent() {
           : Promise.resolve(null),
       ]);
 
-      // 2. Guardar datos generales y domicilio del cliente (sin marcar completado aún)
+      // 2. Guardar datos estructurados del perfil del cliente
       const profileFields = {
-        full_name: fullName,
+        full_name: fullName || 'Cliente General',
+        first_name: firstName.trim() || null,
+        paternal_surname: paternalSurname.trim() || null,
+        maternal_surname: maternalSurname.trim() || null,
+        birth_date: clientBirthDate || null,
+        curp: cleanCurp || null,
         phone: phoneValue,
         address: direccion,
         avatar_url: avatarUrl,
@@ -433,8 +518,7 @@ function OnboardingContent() {
         if (insertProfileError) throw insertProfileError;
       }
 
-      // 3. Registrar mascota
-      const parsedAge = age.trim() === '' ? null : Number.parseInt(age, 10);
+      // 3. Registrar mascota con edad calculada y fecha de nacimiento
       const parsedWeight =
         weight.trim() === '' ? null : Number.parseFloat(weight.replace(',', '.'));
       const allergyList = allergies
@@ -447,15 +531,17 @@ function OnboardingContent() {
         name: petName.trim(),
         species,
         breed: breed.trim() || null,
-        age: parsedAge !== null && Number.isFinite(parsedAge) ? parsedAge : null,
+        birth_date: !isManualPetAge && petBirthDate ? petBirthDate : null,
+        age: 1, // Guardado para compatibilidad numérica
         weight: parsedWeight !== null && Number.isFinite(parsedWeight) ? parsedWeight : null,
         allergies: allergyList.length > 0 ? allergyList : null,
         photo_url: petPhotoUrl,
+        medical_notes: `Edad al registro: ${calculatedPetAgeString || 'No especificada'}`,
       });
 
       if (petError) throw petError;
 
-      // 4. Marcar onboarding completado y redirigir según el rol real
+      // 4. Marcar onboarding completado y redirigir
       const { error: finishError } = await supabase
         .from('profiles')
         .update({ onboarding_completed: true })
@@ -494,7 +580,7 @@ function OnboardingContent() {
               Paso {step} de 2
             </Badge3D>
             <span className="text-xs font-black text-slate-950 uppercase tracking-wide">
-              {step === 1 ? 'Datos del Cliente' : 'Registro de la Mascota'}
+              {step === 1 ? 'Datos del Cliente (CURP)' : 'Registro de la Mascota'}
             </span>
           </div>
 
@@ -504,15 +590,15 @@ function OnboardingContent() {
           </div>
         </div>
 
-        {/* STEP 1: Datos generales + domicilio del cliente (Estilo Uber 2027) */}
+        {/* STEP 1: Datos estructurados + CURP Anti-duplicados (Uber 2027) */}
         {step === 1 && (
           <Card3D className="bg-white border border-slate-200/80 p-6 sm:p-8 flex flex-col gap-6 rounded-[36px] shadow-[0_16px_40px_-12px_rgba(0,0,0,0.04)]">
             <div>
               <h2 className="text-3xl sm:text-4xl font-black text-slate-950 tracking-tighter leading-none">
-                Tus Datos Generales
+                Identificación del Cliente
               </h2>
               <p className="text-xs text-slate-500 font-bold mt-2">
-                Los usaremos para coordinar visitas a domicilio y avisos de tu mascota.
+                Captura tus datos oficiales de registro para evitar cuentas duplicadas.
               </p>
               {email && (
                 <div className="mt-3 flex items-center gap-2 text-[11px] font-bold text-slate-600 bg-[#F6F6F8] border border-slate-200/80 rounded-2xl px-3.5 py-2">
@@ -535,13 +621,49 @@ function OnboardingContent() {
               />
 
               <Input3D
-                label="Nombre completo"
+                label="Nombre(s)"
                 required
                 icon={<User className="w-5 h-5 text-slate-400" />}
-                placeholder="Ej. Carlos Mendoza"
-                value={ownerName}
-                onChange={(e) => setOwnerName(e.target.value)}
+                placeholder="Ej. Carlos Eduardo"
+                value={firstName}
+                onChange={(e) => setFirstName(e.target.value)}
               />
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <Input3D
+                  label="Apellido Paterno"
+                  required
+                  placeholder="Ej. Mendoza"
+                  value={paternalSurname}
+                  onChange={(e) => setPaternalSurname(e.target.value)}
+                />
+                <Input3D
+                  label="Apellido Materno"
+                  placeholder="Ej. García"
+                  value={maternalSurname}
+                  onChange={(e) => setMaternalSurname(e.target.value)}
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <Input3D
+                  label="Fecha de Nacimiento"
+                  type="date"
+                  required
+                  icon={<Calendar className="w-5 h-5 text-slate-400" />}
+                  value={clientBirthDate}
+                  onChange={(e) => setClientBirthDate(e.target.value)}
+                />
+                <Input3D
+                  label="CURP (Identificador Único)"
+                  required
+                  maxLength={18}
+                  icon={<ShieldCheck className="w-5 h-5 text-slate-400" />}
+                  placeholder="18 Caracteres oficiales"
+                  value={curp}
+                  onChange={(e) => setCurp(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
+                />
+              </div>
 
               <Input3D
                 label="Teléfono WhatsApp"
@@ -561,12 +683,8 @@ function OnboardingContent() {
                 <div className="h-px bg-slate-200 flex-1" />
               </div>
 
-              <p className="text-[11px] text-slate-500 font-bold -mt-1">
-                Usa tu ubicación actual o el buscador para llenar tu dirección automáticamente, o elige tu estado y municipio manualmente.
-              </p>
-
               <BuscadorDireccionMaps
-                label="Fija tu domicilio con tu ubicación"
+                label="Fija tu domicilio con tu ubicación en Google Maps"
                 onChange={handleAddressFromMap}
                 alturaMapa={200}
               />
@@ -640,6 +758,13 @@ function OnboardingContent() {
                 />
               </div>
 
+              {errorMsg && (
+                <div className="bg-rose-50 border border-rose-200 p-3 rounded-2xl flex items-center gap-2 text-xs font-bold text-rose-800">
+                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                  <span>{errorMsg}</span>
+                </div>
+              )}
+
               <div className="pt-2">
                 <Button3D
                   variant="uber"
@@ -655,7 +780,7 @@ function OnboardingContent() {
           </Card3D>
         )}
 
-        {/* STEP 2: Datos de la mascota (Estilo Uber 2027) */}
+        {/* STEP 2: Datos de la mascota con Calculadora de Edad por Fecha de Nacimiento (Uber 2027) */}
         {step === 2 && (
           <Card3D className="bg-white border border-slate-200/80 p-6 sm:p-8 flex flex-col gap-6 rounded-[36px] shadow-[0_16px_40px_-12px_rgba(0,0,0,0.04)]">
             <div>
@@ -711,23 +836,69 @@ function OnboardingContent() {
                 onChange={(e) => setPetName(e.target.value)}
               />
 
-              <div className="grid grid-cols-2 gap-3">
-                <Input3D
-                  label="Raza"
-                  placeholder="Ej. Golden, Mestizo"
-                  value={breed}
-                  onChange={(e) => setBreed(e.target.value)}
-                />
-                <Input3D
-                  label="Edad (años)"
-                  type="number"
-                  inputMode="numeric"
-                  min={0}
-                  max={40}
-                  placeholder="3"
-                  value={age}
-                  onChange={(e) => setAge(e.target.value.replace(/[^\d]/g, ''))}
-                />
+              <Input3D
+                label="Raza"
+                placeholder="Ej. Golden Retriever, Mestizo"
+                value={breed}
+                onChange={(e) => setBreed(e.target.value)}
+              />
+
+              {/* EDAD Y FECHA DE NACIMIENTO DE LA MASCOTA CON CALCULADORA Y CONMUTADOR MANUAL */}
+              <div className="bg-[#F6F6F8] p-4 rounded-3xl border border-slate-200/80 flex flex-col gap-3">
+                <div className="flex items-center justify-between">
+                  <label className="text-[11px] font-black text-slate-400 tracking-wider uppercase flex items-center gap-1">
+                    <Calendar className="w-4 h-4 text-slate-600" /> Fecha de Nacimiento / Edad
+                  </label>
+                  <label className="flex items-center gap-1.5 cursor-pointer text-xs font-black text-slate-700">
+                    <input
+                      type="checkbox"
+                      checked={isManualPetAge}
+                      onChange={(e) => setIsManualPetAge(e.target.checked)}
+                      className="w-4 h-4 accent-black rounded cursor-pointer"
+                    />
+                    <span>Ingresar edad manual</span>
+                  </label>
+                </div>
+
+                {!isManualPetAge ? (
+                  <div className="flex flex-col gap-2">
+                    <Input3D
+                      type="date"
+                      value={petBirthDate}
+                      onChange={(e) => setPetBirthDate(e.target.value)}
+                    />
+
+                    {calculatedPetAgeString && (
+                      <div className="bg-emerald-50 border border-emerald-200 p-3 rounded-2xl flex items-center justify-between">
+                        <span className="text-xs font-black text-emerald-950 flex items-center gap-1.5">
+                          🎂 Edad Calculada:
+                        </span>
+                        <Badge3D variant="green" className="text-xs font-black">
+                          {calculatedPetAgeString}
+                        </Badge3D>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2 gap-3">
+                    <Input3D
+                      label="Años"
+                      type="number"
+                      min={0}
+                      max={40}
+                      value={manualYears}
+                      onChange={(e) => setManualYears(e.target.value)}
+                    />
+                    <Input3D
+                      label="Meses"
+                      type="number"
+                      min={0}
+                      max={11}
+                      value={manualMonths}
+                      onChange={(e) => setManualMonths(e.target.value)}
+                    />
+                  </div>
+                )}
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -743,18 +914,18 @@ function OnboardingContent() {
                   onChange={(e) => setWeight(e.target.value)}
                 />
                 <Input3D
-                  label="Alergias / Notas"
+                  label="Alergias / Notas Médicas"
                   icon={<Syringe className="w-5 h-5 text-slate-400" />}
-                  placeholder="Penicilina..."
+                  placeholder="Penicilina, Polvo..."
                   value={allergies}
                   onChange={(e) => setAllergies(e.target.value)}
                 />
               </div>
 
               {errorMsg && (
-                <p className="text-xs font-bold text-rose-500 text-center" role="alert">
+                <div className="bg-rose-50 border border-rose-200 p-3 rounded-2xl text-xs font-bold text-rose-800 text-center">
                   {errorMsg}
-                </p>
+                </div>
               )}
 
               <div className="flex gap-3 pt-3">

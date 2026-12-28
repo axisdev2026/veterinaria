@@ -1,406 +1,366 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Card3D } from '@/components/ui/Card3D';
-import { Button3D } from '@/components/ui/Button3D';
-import { Badge3D } from '@/components/ui/Badge3D';
+import { useParams } from 'next/navigation';
 import { GoogleMapsProvider } from '@/lib/GoogleMapsContext';
-import { BranchesProvider, useBranches } from '@/lib/BranchesContext';
-import { AppointmentsProvider, useAppointments } from '@/lib/AppointmentsContext';
+import { Marker } from '@react-google-maps/api';
 import MapaBase from '@/components/mapa/MapaBase';
-import { Marker, Polyline } from '@react-google-maps/api';
+import { Button3D } from '@/components/ui/Button3D';
+import { useOperations } from '@/lib/operations/OperationsContext';
+import * as api from '@/lib/operations/api';
 import {
-  X,
-  CheckCircle2,
-  Phone,
-  MessageCircle,
-  MapPin,
-  User,
+  APPOINTMENT_STATUS_COLORS,
+  APPOINTMENT_STATUS_LABELS,
+  type AppointmentStatus,
+} from '@/lib/operations/types';
+import {
+  ArrowLeft,
   Car,
-  Building2,
+  CheckCircle2,
   Clock,
-  ShieldCheck,
-  Navigation,
+  Dog,
+  Loader2,
+  MapPin,
+  Phone,
   Stethoscope,
-  Sparkles
+  XCircle,
+  AlertCircle,
+  Navigation,
+  Building2,
+  RefreshCw,
 } from 'lucide-react';
 
-function ClientTrackingContent() {
-  const { activeBranch } = useBranches();
-  const { appointments, updateStatus, switchAppointmentModality, getAppointmentById } = useAppointments();
+const STATUS_FLOW: AppointmentStatus[] = [
+  'pending',
+  'confirmed',
+  'driver_assigned',
+  'in_transit',
+  'arrived_at_home',
+  'picked_up',
+  'arrived_at_clinic',
+  'in_progress',
+  'completed',
+];
 
-  // Obtener cita activa (Max o la primera cita)
-  const activeApp = appointments[0];
+function TrackingContent() {
+  const params = useParams<{ appointmentId: string }>();
+  const appointmentId = params.appointmentId;
+  const { feed, feedLoading, setStatus, changeModality, refreshFeed } = useOperations();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  // Coordenadas del Domicilio del Cliente (Destino)
-  const clientLat = 19.4020;
-  const clientLng = -99.1650;
-
-  // Coordenadas del Chofer o Sucursal Base
-  const driverLat = activeApp.driverLat || 19.3920;
-  const driverLng = activeApp.driverLng || -99.1720;
-
-  // Puntos de la ruta real OSRM (calles reales de la ciudad)
-  const [osrmRoutePoints, setOsrmRoutePoints] = useState<{ lat: number; lng: number }[]>([]);
-
-  const hasDriver = !!activeApp.assignedDriverId;
-  const isMoving = activeApp.status === 'in_transit' || activeApp.status === 'picked_up';
-
-  // Cálculo de distancia en KM y ETA dinámico real
-  const distanceKm = Math.sqrt(
-    Math.pow((driverLat - clientLat) * 111.32, 2) +
-    Math.pow((driverLng - clientLng) * 111.32 * Math.cos((clientLat * Math.PI) / 180), 2)
+  const appointment = useMemo(
+    () => feed.find((a) => a.id === appointmentId) ?? null,
+    [feed, appointmentId]
   );
 
-  const etaMinutesMin = Math.round(distanceKm * 4 + 4);
-  const etaMinutesMax = etaMinutesMin + 5;
-
-  // Trazo de ruta sobre calles reales (OSRM API de Boxee)
   useEffect(() => {
-    if (!hasDriver) {
-      setOsrmRoutePoints([]);
-      return;
+    void refreshFeed();
+  }, [refreshFeed]);
+
+  const center = useMemo(() => {
+    if (!appointment) return { lat: 19.3824, lng: -99.1762 };
+    if (appointment.driver_lat && appointment.driver_lng) {
+      return { lat: appointment.driver_lat, lng: appointment.driver_lng };
     }
+    if (appointment.location_type === 'home_visit' && appointment.lat && appointment.lng) {
+      return { lat: appointment.lat, lng: appointment.lng };
+    }
+    if (appointment.branch_lat && appointment.branch_lng) {
+      return { lat: appointment.branch_lat, lng: appointment.branch_lng };
+    }
+    return { lat: 19.3824, lng: -99.1762 };
+  }, [appointment]);
 
-    let active = true;
-    fetch(
-      `https://router.project-osrm.org/route/v1/driving/${driverLng},${driverLat};${clientLng},${clientLat}?overview=full&geometries=geojson`
-    )
-      .then(res => (res.ok ? res.json() : null))
-      .then(data => {
-        const coords = data?.routes?.[0]?.geometry?.coordinates || [];
-        if (active && coords.length > 1) {
-          setOsrmRoutePoints(coords.map(([lng, lat]: [number, number]) => ({ lat, lng })));
-        }
-      })
-      .catch(() => {
-        if (active) {
-          setOsrmRoutePoints([
-            { lat: driverLat, lng: driverLng },
-            { lat: clientLat, lng: clientLng }
-          ]);
-        }
-      });
-
-    return () => { active = false; };
-  }, [hasDriver, driverLat, driverLng, clientLat, clientLng]);
-
-  const handleCheckIn = () => {
-    updateStatus(activeApp.id, 'arrived_at_clinic');
+  const handleCancel = async () => {
+    if (!appointment) return;
+    const reason = window.prompt('Motivo de cancelación (opcional):');
+    if (reason === null) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await setStatus(appointment.id, 'cancelled', reason.trim() || null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo cancelar la cita.');
+    } finally {
+      setBusy(false);
+    }
   };
 
+  const handleSwitchModality = async (target: 'clinic' | 'home_visit') => {
+    if (!appointment) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await changeModality(appointment.id, target);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo cambiar la modalidad.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (feedLoading && !appointment) {
+    return (
+      <div className="flex-1 flex flex-col items-center justify-center gap-3 text-slate-500 p-8">
+        <Loader2 className="w-8 h-8 animate-spin text-pawsBlue-500" />
+        <p className="text-xs font-black uppercase tracking-wider">Cargando seguimiento...</p>
+      </div>
+    );
+  }
+
+  if (!appointment) {
+    return (
+      <div className="flex-1 flex flex-col items-center justify-center gap-3 p-8 text-center">
+        <AlertCircle className="w-10 h-10 text-slate-300" />
+        <p className="font-black text-slate-800">No encontramos esta cita</p>
+        <p className="text-xs font-semibold text-slate-500">Puede que pertenezca a otra cuenta o haya sido eliminada.</p>
+        <Link href="/client/pets">
+          <Button3D variant="blue" size="sm">Volver al inicio</Button3D>
+        </Link>
+      </div>
+    );
+  }
+
+  const canCancel = ['pending', 'confirmed', 'driver_assigned'].includes(appointment.status);
+  const canSwitchModality = ['pending', 'confirmed', 'driver_assigned'].includes(appointment.status);
+  const currentIndex = STATUS_FLOW.indexOf(appointment.status);
+  const isCancelled = appointment.status === 'cancelled';
+
   return (
-    <div className="relative w-full h-screen bg-[#F0F2F5] overflow-hidden font-sans">
-
-      {/* VISTA EN CLINICA PRESENCIAL */}
-      {activeApp.type === 'clinic' ? (
-        <div className="relative w-full h-full flex flex-col items-center justify-between p-6 bg-gradient-to-b from-slate-100 via-white to-slate-100 overflow-y-auto pt-16 pb-10">
-          <div className="w-full max-w-md flex flex-col items-center text-center gap-5">
-            <div className="w-20 h-20 rounded-3xl bg-pawsBlue-500 text-white flex items-center justify-center shadow-2xl border-4 border-white animate-bounce">
-              <Building2 className="w-10 h-10" />
-            </div>
-
-            <div>
-              <Badge3D variant="blue" className="mb-2">Cita Presencial en Clínica</Badge3D>
-              <h1 className="text-3xl font-black text-slate-900 tracking-tight leading-tight">
-                {activeBranch.name}
-              </h1>
-              <p className="text-xs font-bold text-slate-500 mt-1">
-                {activeBranch.address}
-              </p>
-            </div>
-
-            {/* Tarjeta de Confirmación de Llegada */}
-            <Card3D className="w-full bg-white border border-slate-200 p-6 rounded-[32px] shadow-clean-card flex flex-col gap-4 text-left">
-              <div className="flex items-center gap-3 border-b border-slate-100 pb-3">
-                <img src={activeApp.petPhoto} alt={activeApp.petName} className="w-12 h-12 rounded-2xl object-cover border-2 border-pawsBlue-500" />
-                <div>
-                  <h3 className="text-lg font-black text-slate-900">{activeApp.petName} <span className="text-xs text-slate-400 font-bold">({activeApp.breed})</span></h3>
-                  <p className="text-xs font-bold text-slate-500">{activeApp.service}</p>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between bg-slate-50 p-3 rounded-2xl border border-slate-100 text-xs font-bold text-slate-700">
-                <div className="flex items-center gap-2">
-                  <img src={activeApp.assignedVetPhoto} alt="Vet" className="w-8 h-8 rounded-full object-cover border border-slate-200" />
-                  <span>Médico: <strong className="text-slate-900">{activeApp.assignedVet}</strong></span>
-                </div>
-                <Badge3D variant="green" className="text-[9px]">Confirmado</Badge3D>
-              </div>
-
-              {/* ESTADO CHECK-IN EN TIEMPO REAL */}
-              {activeApp.status !== 'arrived_at_clinic' && activeApp.status !== 'in_consultation' ? (
-                <div className="flex flex-col gap-3 pt-2">
-                  <div className="bg-amber-50 p-3 rounded-2xl border border-amber-200 text-xs font-bold text-amber-900 flex items-center gap-2">
-                    <Clock className="w-4 h-4 text-amber-600 shrink-0" />
-                    <span>Presiona el botón cuando estés en recepción para avisar al médico.</span>
-                  </div>
-
-                  <Button3D
-                    variant="brand"
-                    fullWidth
-                    size="lg"
-                    icon={<MapPin className="w-5 h-5" />}
-                    onClick={handleCheckIn}
-                  >
-                    📍 ¡Ya llegué a la Clínica! (Check-In)
-                  </Button3D>
-                </div>
-              ) : (
-                <div className="bg-emerald-50 border-2 border-emerald-300 p-4 rounded-2xl flex flex-col gap-2 text-center animate-in zoom-in duration-200">
-                  <div className="flex items-center justify-center gap-2 text-emerald-800 font-black text-sm">
-                    <CheckCircle2 className="w-5 h-5 text-emerald-600" /> ¡Notificación enviada a Recepción!
-                  </div>
-                  <p className="text-xs font-extrabold text-emerald-700">
-                    El {activeApp.assignedVet} recibió el aviso de que estás en sala de espera. Saldrá en unos momentos por {activeApp.petName}.
-                  </p>
-                </div>
-              )}
-
-              {/* OPCCIÓN DE CAMBIAR DE EN CLÍNICA A RECOLECCIÓN A DOMICILIO */}
-              <div className="bg-amber-50 border border-amber-200 p-3.5 rounded-2xl flex flex-col gap-2 border-t mt-1">
-                <span className="text-xs font-black text-amber-900">¿Prefieres que pasemos por {activeApp.petName} a tu casa?</span>
-                <button
-                  type="button"
-                  onClick={() => switchAppointmentModality(activeApp.id, 'home_visit')}
-                  className="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs py-2.5 rounded-xl shadow-md flex items-center justify-center gap-1.5 transition-all"
-                >
-                  🚗 Cambiar a Recolección a Domicilio (+ $150 MXN)
-                </button>
-              </div>
-            </Card3D>
-
-            <Link href="/client/pets">
-              <Button3D variant="ghost">Volver a Mis Mascotas</Button3D>
-            </Link>
-          </div>
+    <div className="flex flex-col min-h-screen bg-white">
+      {/* Header */}
+      <div className="sticky top-0 z-30 bg-slate-900 text-white px-4 py-3 flex items-center justify-between">
+        <Link
+          href="/client/pets"
+          className="w-9 h-9 rounded-2xl bg-white/10 border border-white/20 flex items-center justify-center"
+        >
+          <ArrowLeft className="w-4 h-4" />
+        </Link>
+        <div className="text-center">
+          <p className="text-[9px] font-black uppercase tracking-wider text-slate-400">Seguimiento de cita</p>
+          <p className="text-xs font-black">{appointment.pet_name ?? 'Mascota'} · {api.formatTime(appointment.scheduled_start_time)}</p>
         </div>
-      ) : (
-        /* VISTA A DOMICILIO CON SINCRONIZACION DE CHOFER Y ESTADO EN VIVO */
-        <>
-          {/* 1. MAPA INTERACTIVO GOOGLE MAPS SILVER UBER */}
-          <div className="absolute inset-0 z-0">
-            <MapaBase
-              centro={{ lat: isMoving ? (driverLat + clientLat) / 2 : activeBranch.lat, lng: isMoving ? (driverLng + clientLng) / 2 : activeBranch.lng }}
-              zoom={14}
-              className="w-full h-full rounded-none"
-              style={{ borderRadius: 0, height: '100%' }}
-            >
-              {/* MARCADOR BASE CLINICA */}
-              <Marker position={{ lat: activeBranch.lat, lng: activeBranch.lng }} title={`Base ${activeBranch.name}`} />
+        <button
+          onClick={() => void refreshFeed()}
+          className="w-9 h-9 rounded-2xl bg-white/10 border border-white/20 flex items-center justify-center"
+          title="Actualizar"
+        >
+          <RefreshCw className="w-4 h-4" />
+        </button>
+      </div>
 
-              {/* MARCADOR DOMICILIO CLIENTE */}
-              <Marker position={{ lat: clientLat, lng: clientLng }} title="Tu Domicilio" />
+      {/* Map */}
+      <div className="relative h-[280px] w-full bg-slate-100">
+        <MapaBase centro={center} zoom={14} className="rounded-none" style={{ height: '280px', minHeight: '280px', borderRadius: 0 }}>
+          <>
+            {appointment.lat && appointment.lng && (
+              <Marker position={{ lat: appointment.lat, lng: appointment.lng }} label="🏠" />
+            )}
+            {appointment.branch_lat && appointment.branch_lng && (
+              <Marker position={{ lat: appointment.branch_lat, lng: appointment.branch_lng }} label="🏥" />
+            )}
+            {appointment.driver_lat && appointment.driver_lng && (
+              <Marker position={{ lat: appointment.driver_lat, lng: appointment.driver_lng }} label="🚗" />
+            )}
+          </>
+        </MapaBase>
+        <div className="absolute bottom-3 left-3 right-3 bg-white/95 backdrop-blur rounded-2xl p-3 shadow-lg flex items-center gap-3">
+          <span className={`text-[10px] font-black uppercase px-2.5 py-1 rounded-full border ${APPOINTMENT_STATUS_COLORS[appointment.status]}`}>
+            {APPOINTMENT_STATUS_LABELS[appointment.status]}
+          </span>
+          <span className="text-[10px] font-bold text-slate-600 flex items-center gap-1 truncate">
+            <MapPin className="w-3 h-3 shrink-0" />
+            {appointment.location_type === 'home_visit'
+              ? appointment.address || 'Domicilio del cliente'
+              : appointment.branch_name || 'Sucursal'}
+          </span>
+        </div>
+      </div>
 
-              {/* MARCADOR VEHICULO CHOFER (SI YA ESTA ASIGNADO) */}
-              {hasDriver && (
-                <Marker position={{ lat: driverLat, lng: driverLng }} title={activeApp.assignedDriverName || 'Chofer'} />
-              )}
-
-              {/* RUTA OSRM REAL SOBRE CALLES (BOXEE) */}
-              {hasDriver && osrmRoutePoints.length > 1 && (
-                <Polyline path={osrmRoutePoints} options={{ strokeColor: '#10B981', strokeWeight: 6, strokeOpacity: 0.9 }} />
-              )}
-            </MapaBase>
+      <div className="p-4 flex flex-col gap-4 pb-8">
+        {error && (
+          <div className="bg-rose-50 border border-rose-200 text-rose-700 rounded-2xl p-3 text-xs font-bold flex items-start gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" /> {error}
           </div>
+        )}
 
-          {/* 2. TOP UI LAYER (HEADER Y CABECERA DE ESTADO) */}
-          <div className="absolute top-0 left-0 right-0 z-20 p-5 flex flex-col gap-6 pt-16">
-            <div className="flex justify-between items-center">
-              <Link href="/client/pets">
-                <button className="w-12 h-12 bg-white rounded-full flex items-center justify-center shadow-lg border border-slate-100 text-slate-800 hover:scale-105 transition-transform">
-                  <X className="w-6 h-6" />
-                </button>
-              </Link>
-              <button className="px-5 py-3 bg-white rounded-full shadow-lg border border-slate-100 font-bold text-sm text-slate-800 hover:scale-105 transition-transform">
-                Ayuda
-              </button>
-            </div>
-
-            {/* ESTADOS DINÁMICOS SEGÚN EL AVANCE REAL DEL CHOFER */}
-            <div className="flex flex-col gap-2 drop-shadow-[0_2px_4px_rgba(255,255,255,0.9)] max-w-md">
-              {activeApp.status === 'pending_assignment' && (
-                <div className="bg-white/95 backdrop-blur-md p-5 rounded-[28px] border-2 border-amber-300 shadow-xl flex flex-col gap-2">
-                  <Badge3D variant="amber" className="w-fit flex items-center gap-1.5 animate-pulse">
-                    <Clock className="w-3.5 h-3.5" /> ⏳ En Espera de Asignación
-                  </Badge3D>
-                  <h1 className="text-2xl font-black text-slate-900">Asignando Unidad Móvil</h1>
-                  <p className="text-xs font-bold text-slate-600 leading-snug">
-                    Tu cita a domicilio está confirmada. La sucursal <strong>{activeBranch.name}</strong> está asignando un chofer disponible en la base.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => switchAppointmentModality(activeApp.id, 'clinic')}
-                    className="mt-1 bg-white hover:bg-slate-100 text-slate-900 border border-slate-300 font-black text-xs py-2 rounded-xl shadow-xs transition-all flex items-center justify-center gap-1"
-                  >
-                    🏥 Cambiar a Llevar Yo Mismo a Sucursal (- $150 MXN)
-                  </button>
-                </div>
-              )}
-
-              {activeApp.status === 'driver_assigned' && (
-                <div className="bg-white/95 backdrop-blur-md p-5 rounded-[28px] border-2 border-pawsBlue-400 shadow-xl flex flex-col gap-2 animate-in fade-in duration-200">
-                  <Badge3D variant="blue" className="w-fit flex items-center gap-1.5">
-                    <CheckCircle2 className="w-3.5 h-3.5" /> 🚗 Chofer Asignado
-                  </Badge3D>
-                  <h1 className="text-2xl font-black text-slate-900">{activeApp.assignedDriverName} ({activeApp.assignedDriverUnit})</h1>
-                  <p className="text-xs font-bold text-slate-600">
-                    El repartidor prepara el vehículo en la base de la clínica para salir hacia tu domicilio.
-                  </p>
-                </div>
-              )}
-
-              {(activeApp.status === 'in_transit' || activeApp.status === 'arrived_at_home') && (
-                <div className="bg-white/95 backdrop-blur-md p-5 rounded-[28px] border-2 border-emerald-400 shadow-xl flex flex-col gap-2 animate-in fade-in duration-200">
-                  <Badge3D variant="green" className="w-fit flex items-center gap-1.5">
-                    <Navigation className="w-3.5 h-3.5" /> {activeApp.status === 'arrived_at_home' ? '📍 ¡Afuera de tu Casa!' : '🚗 Repartidor en Camino'}
-                  </Badge3D>
-                  <h1 className="text-3xl font-black text-slate-900 tracking-tight leading-none">
-                    {activeApp.status === 'arrived_at_home' ? '¡Llegó a tu Casa!' : `Llega en ~${etaMinutesMin} - ${etaMinutesMax} min`}
-                  </h1>
-                  <p className="text-xs font-bold text-slate-600 mt-0.5">
-                    {activeApp.assignedDriverName} se encuentra a <strong>{distanceKm.toFixed(1)} km</strong> de tu domicilio.
-                  </p>
-                </div>
-              )}
-
-              {activeApp.status === 'picked_up' && (
-                <div className="bg-white/95 backdrop-blur-md p-5 rounded-[28px] border-2 border-purple-400 shadow-xl flex flex-col gap-2 animate-in fade-in duration-200">
-                  <Badge3D variant="purple" className="w-fit flex items-center gap-1.5">
-                    <ShieldCheck className="w-3.5 h-3.5" /> 🐾 Mascota Recogida
-                  </Badge3D>
-                  <h1 className="text-2xl font-black text-slate-900">En Traslado a Clínica</h1>
-                  <p className="text-xs font-bold text-slate-600">
-                    {activeApp.petName} viaja seguro con {activeApp.assignedDriverName} hacia la sucursal {activeBranch.name}.
-                  </p>
-                </div>
-              )}
-
-              {activeApp.status === 'arrived_at_clinic' && (
-                <div className="bg-white/95 backdrop-blur-md p-5 rounded-[28px] border-2 border-emerald-400 shadow-xl flex flex-col gap-2 animate-in fade-in duration-200">
-                  <Badge3D variant="green" className="w-fit flex items-center gap-1.5">
-                    <Building2 className="w-3.5 h-3.5" /> 🏥 Entregado en Clínica
-                  </Badge3D>
-                  <h1 className="text-2xl font-black text-slate-900">Mascota en Recepción</h1>
-                  <p className="text-xs font-bold text-slate-600">
-                    {activeApp.petName} ingresó a recepción. El {activeApp.assignedVet} fue notificado para iniciar consulta.
-                  </p>
-                </div>
-              )}
-
-              {activeApp.status === 'in_consultation' && (
-                <div className="bg-white/95 backdrop-blur-md p-5 rounded-[28px] border-2 border-emerald-500 shadow-xl flex flex-col gap-2 animate-in zoom-in duration-200">
-                  <Badge3D variant="green" className="w-fit flex items-center gap-1.5 animate-pulse">
-                    <Stethoscope className="w-3.5 h-3.5" /> 🩺 En Atención Médica
-                  </Badge3D>
-                  <h1 className="text-2xl font-black text-slate-900">En Consulta con {activeApp.assignedVet}</h1>
-                  <p className="text-xs font-bold text-slate-600">
-                    El médico atiende a {activeApp.petName}. Al terminar, la receta e historial quedarán grabados en su carnet.
-                  </p>
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* 3. BOTTOM SHEET DE INFORMACIÓN DEL CHOFER Y MEDICO */}
-          <div className="absolute bottom-0 left-0 right-0 z-30 bg-white rounded-t-[36px] shadow-[0_-10px_40px_rgba(0,0,0,0.15)] pb-8 pt-6 px-6 flex flex-col gap-5 max-h-[50vh] overflow-y-auto">
-
-            {/* Tracker Bar */}
-            <div className="relative flex justify-between items-start pt-2 px-2">
-              <div className="absolute top-5 left-10 right-10 h-1 bg-slate-100 -z-10" />
-
-              <div className="flex flex-col items-center gap-2">
-                <div className="w-10 h-10 rounded-full bg-emerald-500 text-white flex items-center justify-center shadow-md border-2 border-white">
-                  <CheckCircle2 className="w-5 h-5" />
-                </div>
-                <span className="text-[11px] font-black text-slate-900">Confirmado</span>
-              </div>
-
-              <div className="flex flex-col items-center gap-2">
-                <div className={`w-11 h-11 rounded-full text-white flex items-center justify-center shadow-md border-2 border-white ${
-                  hasDriver ? 'bg-emerald-500' : 'bg-amber-500 animate-pulse'
-                }`}>
-                  <span className="text-lg">{hasDriver ? '🚗' : '⏳'}</span>
-                </div>
-                <span className={`text-[11px] font-black ${hasDriver ? 'text-emerald-700' : 'text-amber-700'}`}>
-                  {hasDriver ? 'Asignado' : 'Asignando'}
-                </span>
-              </div>
-
-              <div className="flex flex-col items-center gap-2">
-                <div className={`w-10 h-10 rounded-full flex items-center justify-center border-2 border-white text-white ${
-                  activeApp.status === 'in_consultation' || activeApp.status === 'completed' ? 'bg-emerald-500' : 'bg-slate-100 text-slate-400'
-                }`}>
-                  <span className="text-lg">🩺</span>
-                </div>
-                <span className="text-[11px] font-bold text-slate-600">Atención</span>
-              </div>
-            </div>
-
-            <div className="h-px bg-slate-100 w-full" />
-
-            {/* Detalles del Chofer y Médico */}
-            <div className="flex flex-col gap-3">
-              <div className="flex items-center justify-between bg-slate-50 p-3.5 rounded-2xl border border-slate-100">
-                <div className="flex items-center gap-3">
-                  <img src={activeApp.assignedVetPhoto} alt="Vet" className="w-11 h-11 rounded-full object-cover shadow-sm border border-slate-200" />
-                  <div className="flex flex-col">
-                    <span className="text-[10px] font-black text-slate-400 uppercase flex items-center gap-1">
-                      <User className="w-3 h-3" /> Médico A Cargo
-                    </span>
-                    <h3 className="text-sm font-black text-slate-900">{activeApp.assignedVet}</h3>
-                  </div>
-                </div>
-              </div>
-
-              {hasDriver ? (
-                <div className="flex items-center justify-between bg-emerald-50/60 p-3.5 rounded-2xl border border-emerald-200 shadow-sm">
-                  <div className="flex items-center gap-3">
-                    <img src={activeApp.assignedDriverPhoto} alt="Driver" className="w-11 h-11 rounded-full object-cover shadow-sm border border-emerald-300" />
-                    <div className="flex flex-col">
-                      <span className="text-[10px] font-black text-emerald-800 uppercase flex items-center gap-1">
-                        <Car className="w-3 h-3" /> Chofer Asignado ({activeApp.assignedDriverUnit})
-                      </span>
-                      <h3 className="text-sm font-black text-slate-900">{activeApp.assignedDriverName}</h3>
-                      <span className="text-[10px] font-bold text-slate-500 mt-0.5">
-                        {activeApp.assignedDriverPlates}
-                      </span>
+        {/* Progress */}
+        {!isCancelled && (
+          <div className="bg-white rounded-3xl border-2 border-slate-100 p-4">
+            <p className="text-[10px] font-black uppercase tracking-wider text-slate-400 mb-3">Avance de tu cita</p>
+            <div className="flex flex-col gap-2">
+              {STATUS_FLOW.map((status, idx) => {
+                if (appointment.location_type === 'clinic' && ['driver_assigned', 'in_transit', 'arrived_at_home', 'picked_up'].includes(status)) {
+                  return null;
+                }
+                const done = currentIndex >= idx;
+                return (
+                  <div key={status} className="flex items-center gap-2.5">
+                    <div className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 ${done ? 'bg-emerald-500 text-white' : 'bg-slate-100 text-slate-300'}`}>
+                      {done ? <CheckCircle2 className="w-3.5 h-3.5" /> : <Clock className="w-3 h-3" />}
                     </div>
+                    <span className={`text-[11px] font-bold ${done ? 'text-slate-800' : 'text-slate-400'}`}>
+                      {APPOINTMENT_STATUS_LABELS[status]}
+                    </span>
                   </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
-                  {activeApp.assignedDriverPhone && (
-                    <a href={`tel:${activeApp.assignedDriverPhone}`} className="w-10 h-10 rounded-full bg-emerald-600 text-white flex items-center justify-center shadow-md hover:bg-emerald-700">
-                      <Phone className="w-4 h-4" />
-                    </a>
-                  )}
+        {/* Driver card */}
+        {appointment.driver_name && (
+          <div className="bg-gradient-to-r from-pawsBlue-600 to-skyCyan-500 text-white rounded-3xl p-4">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                {appointment.driver_photo ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={appointment.driver_photo} alt={appointment.driver_name} className="w-12 h-12 rounded-2xl object-cover" />
+                ) : (
+                  <div className="w-12 h-12 rounded-2xl bg-white/20 flex items-center justify-center">
+                    <Car className="w-5 h-5" />
+                  </div>
+                )}
+                <div className="min-w-0">
+                  <p className="text-[10px] font-black uppercase text-sky-100 tracking-wider">Tu chofer</p>
+                  <p className="font-black text-sm truncate">{appointment.driver_name}</p>
+                  <p className="text-[10px] font-bold text-sky-100 truncate">
+                    {appointment.driver_vehicle ?? 'Unidad móvil'}{appointment.driver_plate ? ` · ${appointment.driver_plate}` : ''}
+                  </p>
                 </div>
-              ) : (
-                <div className="bg-slate-50 p-3.5 rounded-2xl border border-slate-200 text-center flex flex-col gap-1">
-                  <span className="text-xs font-black text-slate-700">Unidad Móvil en Asignación</span>
-                  <span className="text-[10px] text-slate-500 font-bold">
-                    El chofer se mostrará aquí en cuanto sea asignado en la sucursal.
-                  </span>
-                </div>
+              </div>
+              {appointment.driver_phone && (
+                <a
+                  href={`tel:${appointment.driver_phone}`}
+                  className="w-10 h-10 rounded-2xl bg-white text-pawsBlue-600 flex items-center justify-center shrink-0"
+                >
+                  <Phone className="w-4 h-4" />
+                </a>
               )}
             </div>
-
+            {appointment.tracking_updated_at && (
+              <p className="text-[9px] font-bold text-sky-100 mt-2 flex items-center gap-1">
+                <Navigation className="w-3 h-3" /> GPS actualizado: {api.formatDateTime(appointment.tracking_updated_at)}
+              </p>
+            )}
           </div>
-        </>
-      )}
+        )}
 
+        {/* Details */}
+        <div className="bg-white rounded-3xl border-2 border-slate-100 p-4 flex flex-col gap-2.5">
+          <p className="text-[10px] font-black uppercase tracking-wider text-slate-400">Detalle de la cita</p>
+          <div className="flex items-center gap-3">
+            {appointment.pet_photo ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={appointment.pet_photo} alt={appointment.pet_name ?? ''} className="w-11 h-11 rounded-2xl object-cover" />
+            ) : (
+              <div className="w-11 h-11 rounded-2xl bg-pawsBlue-50 flex items-center justify-center">
+                <Dog className="w-5 h-5 text-pawsBlue-500" />
+              </div>
+            )}
+            <div>
+              <p className="font-black text-xs text-slate-900">{appointment.pet_name}</p>
+              <p className="text-[10px] font-bold text-slate-500">{appointment.service_summary}</p>
+            </div>
+          </div>
+          <div className="text-[11px] font-bold text-slate-600 flex flex-col gap-1.5 pt-2 border-t border-slate-100">
+            <span className="flex items-center gap-1.5">
+              <Clock className="w-3.5 h-3.5 text-slate-400" />
+              {api.formatDateLong(appointment.scheduled_date)} · {api.formatTime(appointment.scheduled_start_time)} - {api.formatTime(appointment.scheduled_end_time)}
+            </span>
+            <span className="flex items-center gap-1.5">
+              {appointment.location_type === 'home_visit' ? (
+                <><MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" /> {appointment.address || 'Domicilio registrado'}</>
+              ) : (
+                <><Building2 className="w-3.5 h-3.5 text-slate-400 shrink-0" /> {appointment.branch_name} — {appointment.branch_address}</>
+              )}
+            </span>
+            {appointment.assigned_vet_name && (
+              <span className="flex items-center gap-1.5">
+                <Stethoscope className="w-3.5 h-3.5 text-slate-400" /> {appointment.assigned_vet_name}
+              </span>
+            )}
+            <span className="flex items-center justify-between pt-2 border-t border-slate-100">
+              <span>Total estimado</span>
+              <span className="font-black text-slate-900 text-sm">{api.formatMoney(appointment.estimated_cost)}</span>
+            </span>
+          </div>
+          {appointment.notes && (
+            <p className="text-[10px] font-semibold text-slate-500 bg-slate-50 rounded-xl p-2.5">
+              Notas: {appointment.notes}
+            </p>
+          )}
+          {appointment.cancelled_reason && isCancelled && (
+            <p className="text-[10px] font-semibold text-rose-600 bg-rose-50 rounded-xl p-2.5">
+              Motivo de cancelación: {appointment.cancelled_reason}
+            </p>
+          )}
+        </div>
+
+        {/* Actions */}
+        {canSwitchModality && (
+          <div className="flex gap-2">
+            {appointment.location_type === 'home_visit' ? (
+              <Button3D
+                variant="outline"
+                size="sm"
+                fullWidth
+                disabled={busy}
+                onClick={() => handleSwitchModality('clinic')}
+                icon={<Building2 className="w-4 h-4" />}
+              >
+                Cambiar a sucursal
+              </Button3D>
+            ) : (
+              <Button3D
+                variant="outline"
+                size="sm"
+                fullWidth
+                disabled={busy}
+                onClick={() => handleSwitchModality('home_visit')}
+                icon={<MapPin className="w-4 h-4" />}
+              >
+                Cambiar a domicilio
+              </Button3D>
+            )}
+          </div>
+        )}
+
+        {canCancel && (
+          <Button3D
+            variant="outline"
+            size="sm"
+            fullWidth
+            disabled={busy}
+            onClick={handleCancel}
+            className="text-rose-600 border-rose-200"
+            icon={<XCircle className="w-4 h-4" />}
+          >
+            Cancelar cita
+          </Button3D>
+        )}
+
+        {appointment.status === 'completed' && (
+          <div className="bg-emerald-50 border-2 border-emerald-200 rounded-3xl p-4 text-center">
+            <CheckCircle2 className="w-8 h-8 mx-auto text-emerald-500" />
+            <p className="font-black text-sm text-emerald-800 mt-2">Cita completada</p>
+            <p className="text-[11px] font-semibold text-emerald-700">
+              Revisa el historial clínico y recetas de tu mascota en el inicio.
+            </p>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
 
-export default function ClientUberTrackingPage() {
+export default function ClientTrackingPage() {
   return (
-    <AppointmentsProvider>
-      <BranchesProvider>
-        <GoogleMapsProvider>
-          <ClientTrackingContent />
-        </GoogleMapsProvider>
-      </BranchesProvider>
-    </AppointmentsProvider>
+    <GoogleMapsProvider>
+      <TrackingContent />
+    </GoogleMapsProvider>
   );
 }
