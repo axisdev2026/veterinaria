@@ -17,10 +17,16 @@ import {
   ChevronRight,
   Sparkles,
   Heart,
-  ChevronLeft
+  ChevronLeft,
+  Navigation,
+  Building2,
+  Car,
+  Clock,
+  MapPin
 } from 'lucide-react';
+import { AppointmentsProvider, useAppointments } from '@/lib/AppointmentsContext';
 
-export default function ClientPetsPage() {
+function ClientPetsContent() {
   const [activePetId, setActivePetId] = useState('1');
   const [currentBannerIndex, setCurrentBannerIndex] = useState(0);
 
@@ -85,6 +91,8 @@ export default function ClientPetsPage() {
     },
   ];
 
+  const { appointments, switchAppointmentModality } = useAppointments();
+  const activeAppointments = appointments.filter(a => a.status !== 'completed');
   const currentPet = pets.find(p => p.id === activePetId) || pets[0];
 
   return (
@@ -106,6 +114,80 @@ export default function ClientPetsPage() {
             VetCare Paws
           </Badge3D>
         </div>
+
+        {/* --- SECCION DE CITAS Y SERVICIOS EN PROGRESO --- */}
+        {activeAppointments.length > 0 && (
+          <div className="flex flex-col gap-3 bg-slate-900 text-white p-5 rounded-[28px] shadow-2xl border-2 border-pawsBlue-400 relative overflow-hidden">
+            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+              <div className="flex items-center gap-2">
+                <Navigation className="w-5 h-5 text-emerald-400 animate-pulse" />
+                <h2 className="text-base font-black text-white">Mis Citas en Progreso ({activeAppointments.length})</h2>
+              </div>
+              <Badge3D variant="green" className="text-[9px]">Sincronizado Vivo</Badge3D>
+            </div>
+
+            <div className="flex flex-col gap-3">
+              {activeAppointments.map((app) => (
+                <div key={app.id} className="bg-slate-800/90 border border-slate-700 p-4 rounded-2xl flex flex-col gap-3">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <img src={app.petPhoto} alt={app.petName} className="w-10 h-10 rounded-xl object-cover border border-amber-400 shrink-0" />
+                      <div>
+                        <h4 className="font-black text-sm text-white">{app.petName} <span className="text-xs text-slate-400 font-bold">({app.service})</span></h4>
+                        <span className="text-[10px] text-slate-300 font-bold block">{app.scheduledDate} • {app.scheduledTime}</span>
+                      </div>
+                    </div>
+
+                    <Badge3D variant={app.type === 'home_visit' ? 'amber' : 'green'} className="text-[9px]">
+                      {app.type === 'home_visit' ? '🚗 A Domicilio' : '🏥 En Consultorio'}
+                    </Badge3D>
+                  </div>
+
+                  {/* Estado de la Cita */}
+                  <div className="bg-slate-950 p-3 rounded-xl border border-slate-800 text-xs font-bold text-slate-300 flex items-center justify-between">
+                    <span>Estado: <strong className="text-emerald-400">{
+                      app.status === 'pending_assignment' ? '⏳ Asignando Chofer' :
+                      app.status === 'driver_assigned' ? '🚗 Chofer Asignado' :
+                      app.status === 'in_transit' ? '🚗 En Camino' :
+                      app.status === 'arrived_at_home' ? '📍 Afuera de tu Casa' :
+                      app.status === 'picked_up' ? '🐾 Mascota Recogida (En Traslado)' :
+                      app.status === 'arrived_at_clinic' ? '🏥 En Recepción' :
+                      app.status === 'in_consultation' ? '🩺 En Atención Médica' : app.status
+                    }</strong></span>
+                    <span className="text-white font-mono font-black">{app.cost}</span>
+                  </div>
+
+                  {/* BOTONES DE CAMBIO BIDIRECCIONAL EN LA CITA ACTIVA */}
+                  <div className="flex gap-2">
+                    {app.type === 'clinic' ? (
+                      <button
+                        type="button"
+                        onClick={() => switchAppointmentModality(app.id, 'home_visit')}
+                        className="flex-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs py-2.5 rounded-xl shadow-md flex items-center justify-center gap-1.5 transition-all"
+                      >
+                        🚗 Cambiar a Recolección a Domicilio (+ $150 MXN)
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => switchAppointmentModality(app.id, 'clinic')}
+                        className="flex-1 bg-slate-100 hover:bg-white text-slate-900 font-black text-xs py-2.5 rounded-xl shadow-md flex items-center justify-center gap-1.5 transition-all"
+                      >
+                        🏥 Cambiar a Llevar Yo Mismo a Sucursal (- $150 MXN)
+                      </button>
+                    )}
+
+                    <Link href={`/client/tracking/${app.id}`}>
+                      <button className="bg-pawsBlue-500 hover:bg-pawsBlue-600 text-white font-black text-xs px-4 py-2.5 rounded-xl shadow-md">
+                        Ver Mapa ➔
+                      </button>
+                    </Link>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* NOTIFICACION DE SINCRONIZACION AUTOMATICA CLINICA ↔ CLIENTE */}
         <div className="bg-emerald-50 border border-emerald-200 p-3.5 rounded-2xl flex items-center gap-3 shadow-xs">
@@ -327,5 +409,13 @@ export default function ClientPetsPage() {
 
       </div>
     </div>
+  );
+}
+
+export default function ClientPetsPage() {
+  return (
+    <AppointmentsProvider>
+      <ClientPetsContent />
+    </AppointmentsProvider>
   );
 }

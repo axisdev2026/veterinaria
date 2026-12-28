@@ -62,6 +62,7 @@ interface AppointmentsContextValue {
   updateStatus: (appointmentId: string, status: AppointmentStatus) => void;
   updateDriverLocation: (appointmentId: string, lat: number, lng: number) => void;
   completeConsultation: (appointmentId: string, diagnosis: string, prescription: string) => void;
+  switchAppointmentModality: (appointmentId: string, targetType: 'home_visit' | 'clinic') => void;
   getAppointmentById: (id: string) => Appointment | undefined;
 }
 
@@ -117,14 +118,16 @@ const AppointmentsContext = createContext<AppointmentsContextValue | undefined>(
 export function AppointmentsProvider({ children }: { children: React.ReactNode }) {
   const [appointments, setAppointments] = useState<Appointment[]>(INITIAL_APPOINTMENTS);
 
-  // Load from localStorage on mount
+  // Load from localStorage on mount safely
   useEffect(() => {
     try {
-      const stored = localStorage.getItem(LOCAL_STORAGE_KEY);
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          setAppointments(parsed);
+      if (typeof window !== 'undefined') {
+        const stored = localStorage.getItem(LOCAL_STORAGE_KEY);
+        if (stored) {
+          const parsed = JSON.parse(stored);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            setAppointments(parsed);
+          }
         }
       }
     } catch (e) {
@@ -135,7 +138,9 @@ export function AppointmentsProvider({ children }: { children: React.ReactNode }
   const saveAppointments = (newApps: Appointment[]) => {
     setAppointments(newApps);
     try {
-      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(newApps));
+      if (typeof window !== 'undefined') {
+        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(newApps));
+      }
     } catch (e) {
       console.warn('Error al guardar citas en localStorage:', e);
     }
@@ -196,6 +201,42 @@ export function AppointmentsProvider({ children }: { children: React.ReactNode }
     saveAppointments(updated);
   };
 
+  const switchAppointmentModality = (appointmentId: string, targetType: 'home_visit' | 'clinic') => {
+    const updated = appointments.map(app => {
+      if (app.id !== appointmentId) return app;
+
+      const rawNumericCost = parseFloat(app.cost.replace(/[^0-9.]/g, '')) || 500;
+
+      if (targetType === 'home_visit' && app.type !== 'home_visit') {
+        const newCostNum = rawNumericCost + 174.0;
+        return {
+          ...app,
+          type: 'home_visit' as const,
+          cost: `$${newCostNum.toFixed(2)}`,
+          status: 'pending_assignment' as AppointmentStatus
+        };
+      } else if (targetType === 'clinic' && app.type !== 'clinic') {
+        const newCostNum = Math.max(300, rawNumericCost - 174.0);
+        return {
+          ...app,
+          type: 'clinic' as const,
+          cost: `$${newCostNum.toFixed(2)}`,
+          assignedDriverId: undefined,
+          assignedDriverName: undefined,
+          assignedDriverUnit: undefined,
+          assignedDriverPlates: undefined,
+          assignedDriverPhoto: undefined,
+          assignedDriverPhone: undefined,
+          driverLat: undefined,
+          driverLng: undefined,
+          status: 'arrived_at_clinic' as AppointmentStatus
+        };
+      }
+      return app;
+    });
+    saveAppointments(updated);
+  };
+
   const getAppointmentById = (id: string) => {
     return appointments.find(a => a.id === id) || appointments[0];
   };
@@ -208,6 +249,7 @@ export function AppointmentsProvider({ children }: { children: React.ReactNode }
         updateStatus,
         updateDriverLocation,
         completeConsultation,
+        switchAppointmentModality,
         getAppointmentById
       }}
     >
@@ -225,6 +267,7 @@ export function useAppointments() {
       updateStatus: () => {},
       updateDriverLocation: () => {},
       completeConsultation: () => {},
+      switchAppointmentModality: () => {},
       getAppointmentById: (id: string) => INITIAL_APPOINTMENTS.find(a => a.id === id) || INITIAL_APPOINTMENTS[0]
     };
   }

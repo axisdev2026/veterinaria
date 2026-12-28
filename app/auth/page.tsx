@@ -9,6 +9,8 @@ import { Button3D } from '@/components/ui/Button3D';
 import { Input3D } from '@/components/ui/Input3D';
 import { Badge3D } from '@/components/ui/Badge3D';
 import { createClient } from '@/lib/supabase/client';
+import { getRoleHome, safeNextPath, type UserRole } from '@/lib/auth/roles';
+import type { User } from '@supabase/supabase-js';
 import {
   HeartHandshake,
   Mail,
@@ -19,6 +21,61 @@ import {
   Stethoscope
 } from 'lucide-react';
 
+function translateAuthError(message: string): string {
+  const normalized = message.toLowerCase();
+  if (normalized.includes('invalid login credentials')) return 'Correo o contraseña incorrectos.';
+  if (normalized.includes('email not confirmed')) return 'Primero confirma tu correo desde el enlace que te enviamos.';
+  if (normalized.includes('user already registered')) return 'Ese correo ya está registrado. Inicia sesión.';
+  if (normalized.includes('password should be at least')) return 'La contraseña debe tener al menos 6 caracteres.';
+  if (normalized.includes('provider is not enabled')) return 'Ese proveedor de inicio de sesión no está habilitado en Supabase.';
+  return message;
+}
+
+/**
+ * Obtiene el rol del perfil del usuario. Si todavía no existe el perfil
+ * (por ejemplo, al primer login social), lo crea como cliente.
+ */
+async function resolveUserRole(
+  supabase: ReturnType<typeof createClient>,
+  user: User
+): Promise<UserRole> {
+  const { data, error } = await supabase
+    .from('profiles')
+    .select('role')
+    .eq('id', user.id)
+    .maybeSingle();
+
+  if (error) {
+    throw new Error(
+      `No se pudo leer tu perfil (${error.message}). Verifica que la migración SQL de Supabase esté aplicada.`
+    );
+  }
+
+  if (data?.role) return data.role as UserRole;
+
+  const metadata = (user.user_metadata ?? {}) as Record<string, unknown>;
+  const fullName =
+    (typeof metadata.full_name === 'string' && metadata.full_name) ||
+    (typeof metadata.name === 'string' && metadata.name) ||
+    user.email?.split('@')[0] ||
+    'Cliente';
+
+  const { error: insertError } = await supabase.from('profiles').insert({
+    id: user.id,
+    email: user.email,
+    full_name: fullName,
+    role: 'client',
+  });
+
+  if (insertError) {
+    throw new Error(
+      `No se pudo crear tu perfil (${insertError.message}). Verifica que la migración SQL de Supabase esté aplicada.`
+    );
+  }
+
+  return 'client';
+}
+
 export default function AuthPage() {
   const router = useRouter();
   const supabase = createClient();
@@ -28,64 +85,75 @@ export default function AuthPage() {
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [infoMsg, setInfoMsg] = useState('');
 
-  // OAuth Google Login
-  const handleGoogleLogin = async () => {
+  const getNextPath = () => safeNextPath(new URLSearchParams(window.location.search).get('next'));
+
+  const handleOAuthLogin = async (provider: 'google' | 'apple') => {
+    setErrorMsg('');
+    setInfoMsg('');
     try {
+      const next = getNextPath();
+      const redirectTo = `${window.location.origin}/auth/callback${
+        next ? `?next=${encodeURIComponent(next)}` : ''
+      }`;
       const { error } = await supabase.auth.signInWithOAuth({
-        provider: 'google',
-        options: {
-          redirectTo: `${window.location.origin}/onboarding`,
-        },
+        provider,
+        options: { redirectTo },
       });
-      if (error) setErrorMsg(error.message);
-    } catch (err: any) {
-      // Demo fallback if no live Google client ID configured
-      router.push('/onboarding');
+      if (error) setErrorMsg(translateAuthError(error.message));
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'No se pudo iniciar sesión con el proveedor.');
     }
   };
 
-  // OAuth Apple Login
-  const handleAppleLogin = async () => {
-    try {
-      const { error } = await supabase.auth.signInWithOAuth({
-        provider: 'apple',
-        options: {
-          redirectTo: `${window.location.origin}/onboarding`,
-        },
-      });
-      if (error) setErrorMsg(error.message);
-    } catch (err: any) {
-      // Demo fallback if no live Apple Client ID configured
-      router.push('/onboarding');
-    }
-  };
-
-  // Email / Password Authentication
   const handleEmailAuth = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     setErrorMsg('');
+    setInfoMsg('');
 
     try {
       if (isSignUp) {
         const { data, error } = await supabase.auth.signUp({
           email,
           password,
+          options: {
+            emailRedirectTo: `${window.location.origin}/auth/callback`,
+          },
         });
-        if (error) throw error;
-        router.push('/onboarding');
+        if (error) {
+          setErrorMsg(translateAuthError(error.message));
+          return;
+        }
+
+        // Si Supabase exige confirmar correo, no habrá sesión todavía.
+        if (!data.session || !data.user) {
+          setInfoMsg('Te enviamos un correo para confirmar tu cuenta. Abre el enlace y después inicia sesión.');
+          setIsSignUp(false);
+          return;
+        }
+
+        const role = await resolveUserRole(supabase, data.user);
+        router.replace(getRoleHome(role));
+        router.refresh();
       } else {
-        const { data, error } = await supabase.auth.signInWithPassword({
-          email,
-          password,
-        });
-        if (error) throw error;
-        router.push('/client/pets');
+        const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+        if (error) {
+          setErrorMsg(translateAuthError(error.message));
+          return;
+        }
+        if (!data.user) {
+          setErrorMsg('No se pudo iniciar sesión. Intenta de nuevo.');
+          return;
+        }
+
+        const role = await resolveUserRole(supabase, data.user);
+        router.replace(getNextPath() ?? getRoleHome(role));
+        router.refresh();
       }
-    } catch (err: any) {
-      // Demo fallback for preview testing
-      router.push('/onboarding');
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Ocurrió un error inesperado. Intenta de nuevo.');
     } finally {
       setLoading(false);
     }
@@ -114,7 +182,8 @@ export default function AuthPage() {
           {/* Social Logins (Google & Apple) */}
           <div className="flex flex-col gap-3">
             <button
-              onClick={handleGoogleLogin}
+              onClick={() => handleOAuthLogin('google')}
+              disabled={loading}
               type="button"
               className="w-full py-3.5 px-4 rounded-2xl bg-white border-2 border-slate-200 text-slate-800 font-black text-xs shadow-xs hover:bg-slate-50 active:translate-y-0.5 transition-all flex items-center justify-center gap-3"
             >
@@ -140,7 +209,8 @@ export default function AuthPage() {
             </button>
 
             <button
-              onClick={handleAppleLogin}
+              onClick={() => handleOAuthLogin('apple')}
+              disabled={loading}
               type="button"
               className="w-full py-3.5 px-4 rounded-2xl bg-slate-900 text-white font-black text-xs shadow-xs hover:bg-slate-800 active:translate-y-0.5 transition-all flex items-center justify-center gap-3"
             >
@@ -180,7 +250,10 @@ export default function AuthPage() {
             />
 
             {errorMsg && (
-              <p className="text-xs font-bold text-rose-500 text-center">{errorMsg}</p>
+              <p className="text-xs font-bold text-rose-500 text-center" role="alert">{errorMsg}</p>
+            )}
+            {infoMsg && (
+              <p className="text-xs font-bold text-emerald-600 text-center" role="status">{infoMsg}</p>
             )}
 
             <Button3D
@@ -188,6 +261,7 @@ export default function AuthPage() {
               fullWidth
               size="lg"
               type="submit"
+              disabled={loading}
               icon={<ArrowRight className="w-5 h-5" />}
             >
               {loading ? 'Procesando...' : isSignUp ? 'Crear Cuenta' : 'Iniciar Sesión'}

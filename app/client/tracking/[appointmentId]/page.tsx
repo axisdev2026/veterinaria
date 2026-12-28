@@ -28,7 +28,7 @@ import {
 
 function ClientTrackingContent() {
   const { activeBranch } = useBranches();
-  const { appointments, updateStatus, getAppointmentById } = useAppointments();
+  const { appointments, updateStatus, switchAppointmentModality, getAppointmentById } = useAppointments();
 
   // Obtener cita activa (Max o la primera cita)
   const activeApp = appointments[0];
@@ -157,6 +157,18 @@ function ClientTrackingContent() {
                   </p>
                 </div>
               )}
+
+              {/* OPCCIÓN DE CAMBIAR DE EN CLÍNICA A RECOLECCIÓN A DOMICILIO */}
+              <div className="bg-amber-50 border border-amber-200 p-3.5 rounded-2xl flex flex-col gap-2 border-t mt-1">
+                <span className="text-xs font-black text-amber-900">¿Prefieres que pasemos por {activeApp.petName} a tu casa?</span>
+                <button
+                  type="button"
+                  onClick={() => switchAppointmentModality(activeApp.id, 'home_visit')}
+                  className="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs py-2.5 rounded-xl shadow-md flex items-center justify-center gap-1.5 transition-all"
+                >
+                  🚗 Cambiar a Recolección a Domicilio (+ $150 MXN)
+                </button>
+              </div>
             </Card3D>
 
             <Link href="/client/pets">
@@ -217,6 +229,13 @@ function ClientTrackingContent() {
                   <p className="text-xs font-bold text-slate-600 leading-snug">
                     Tu cita a domicilio está confirmada. La sucursal <strong>{activeBranch.name}</strong> está asignando un chofer disponible en la base.
                   </p>
+                  <button
+                    type="button"
+                    onClick={() => switchAppointmentModality(activeApp.id, 'clinic')}
+                    className="mt-1 bg-white hover:bg-slate-100 text-slate-900 border border-slate-300 font-black text-xs py-2 rounded-xl shadow-xs transition-all flex items-center justify-center gap-1"
+                  >
+                    🏥 Cambiar a Llevar Yo Mismo a Sucursal (- $150 MXN)
+                  </button>
                 </div>
               )}
 

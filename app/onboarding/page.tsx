@@ -8,6 +8,8 @@ import { Input3D } from '@/components/ui/Input3D';
 import { Badge3D } from '@/components/ui/Badge3D';
 import { GoogleMapsProvider } from '@/lib/GoogleMapsContext';
 import BuscadorDireccionMaps, { DireccionCompleta } from '@/components/mapa/BuscadorDireccionMaps';
+import { createClient } from '@/lib/supabase/client';
+import { getRoleHome } from '@/lib/auth/roles';
 import {
   User,
   Phone,
@@ -40,10 +42,93 @@ function OnboardingContent() {
   const [weight, setWeight] = useState('');
   const [allergies, setAllergies] = useState('');
   const [photoUrl, setPhotoUrl] = useState('https://images.unsplash.com/photo-1552053831-71594a27632d?auto=format&fit=crop&q=80&w=400');
+  const [saving, setSaving] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
 
-  const handleFinishOnboarding = (e: React.FormEvent) => {
+  const handleFinishOnboarding = async (e: React.FormEvent) => {
     e.preventDefault();
-    router.push('/client/pets');
+    if (saving) return;
+
+    setSaving(true);
+    setErrorMsg('');
+
+    try {
+      const supabase = createClient();
+      const {
+        data: { user },
+        error: userError,
+      } = await supabase.auth.getUser();
+
+      if (userError || !user) {
+        router.replace('/auth');
+        return;
+      }
+
+      const fullName = ownerName.trim();
+      const phoneValue = phone.trim();
+      const addressValue = (address || userGpsLocation?.formatted_address || '').trim() || null;
+
+      // 1. Actualizar perfil (o crearlo si el trigger no existe aún)
+      const { data: updatedProfile, error: profileError } = await supabase
+        .from('profiles')
+        .update({ full_name: fullName, phone: phoneValue || null, address: addressValue })
+        .eq('id', user.id)
+        .select('id, role');
+
+      if (profileError) throw profileError;
+
+      if (!updatedProfile || updatedProfile.length === 0) {
+        const { error: insertProfileError } = await supabase.from('profiles').insert({
+          id: user.id,
+          email: user.email,
+          full_name: fullName,
+          phone: phoneValue || null,
+          address: addressValue,
+          role: 'client',
+        });
+        if (insertProfileError) throw insertProfileError;
+      }
+
+      // 2. Crear mascota
+      const parsedAge = Number.parseInt(age, 10);
+      const parsedWeight = Number.parseFloat(weight.replace(',', '.'));
+      const allergyList = allergies
+        .split(',')
+        .map(item => item.trim())
+        .filter(Boolean);
+
+      const { error: petError } = await supabase.from('pets').insert({
+        owner_id: user.id,
+        name: petName.trim(),
+        species,
+        breed: breed.trim() || null,
+        age: Number.isFinite(parsedAge) ? parsedAge : null,
+        weight: Number.isFinite(parsedWeight) ? parsedWeight : null,
+        allergies: allergyList.length > 0 ? allergyList : null,
+        photo_url: photoUrl,
+      });
+
+      if (petError) throw petError;
+
+      // 3. Redirigir según el rol real
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('role')
+        .eq('id', user.id)
+        .maybeSingle();
+
+      router.replace(getRoleHome(profile?.role ?? 'client'));
+      router.refresh();
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'No se pudo guardar tu registro.';
+      setErrorMsg(
+        message.includes('row-level security')
+          ? 'Supabase rechazó el guardado por políticas RLS. Aplica la migración SQL de supabase/migrations.'
+          : message
+      );
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -206,8 +291,11 @@ function OnboardingContent() {
                   onChange={(e) => setBreed(e.target.value)}
                 />
                 <Input3D
-                  label="Edad"
-                  placeholder="3 años"
+                  label="Edad (años)"
+                  type="number"
+                  min={0}
+                  max={40}
+                  placeholder="3"
                   value={age}
                   onChange={(e) => setAge(e.target.value)}
                 />
@@ -216,8 +304,11 @@ function OnboardingContent() {
               <div className="grid grid-cols-2 gap-3">
                 <Input3D
                   label="Peso (kg)"
+                  type="number"
+                  min={0}
+                  step="0.1"
                   icon={<Weight className="w-5 h-5 text-slate-400" />}
-                  placeholder="28.5 kg"
+                  placeholder="28.5"
                   value={weight}
                   onChange={(e) => setWeight(e.target.value)}
                 />
@@ -230,11 +321,16 @@ function OnboardingContent() {
                 />
               </div>
 
+              {errorMsg && (
+                <p className="text-xs font-bold text-rose-500 text-center" role="alert">{errorMsg}</p>
+              )}
+
               <div className="flex gap-3 pt-2">
                 <Button3D
                   variant="outline"
                   size="lg"
                   type="button"
+                  disabled={saving}
                   onClick={() => setStep(1)}
                 >
                   Atrás
@@ -245,9 +341,10 @@ function OnboardingContent() {
                   fullWidth
                   size="lg"
                   type="submit"
+                  disabled={saving}
                   icon={<CheckCircle2 className="w-5 h-5" />}
                 >
-                  Completar Registro
+                  {saving ? 'Guardando...' : 'Completar Registro'}
                 </Button3D>
               </div>
             </form>
