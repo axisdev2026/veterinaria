@@ -36,7 +36,7 @@ interface OperationsContextValue {
   setStatus: (id: string, status: AppointmentStatus, note?: string | null) => Promise<void>;
   assignDriver: (id: string, driverId: string) => Promise<void>;
   assignStaff: (id: string, staffId: string) => Promise<void>;
-  changeModality: (id: string, target: AppointmentLocationType) => Promise<void>;
+  changeModality: (id: string, target: AppointmentLocationType, distanceKm?: number | null) => Promise<void>;
   sendTracking: (id: string, lat: number, lng: number) => Promise<void>;
   reschedule: (id: string, scheduledDate: string, startTime: string) => Promise<void>;
   markNotificationRead: (id: string) => Promise<void>;
@@ -223,8 +223,8 @@ export function OperationsProvider({ children }: { children: React.ReactNode }) 
   );
 
   const changeModality = useCallback(
-    async (id: string, target: AppointmentLocationType) => {
-      await api.switchAppointmentModality(id, target);
+    async (id: string, target: AppointmentLocationType, distanceKm?: number | null) => {
+      await api.switchAppointmentModality(id, target, distanceKm);
       await Promise.all([refreshFeed(), refreshNotifications()]);
     },
     [refreshFeed, refreshNotifications]

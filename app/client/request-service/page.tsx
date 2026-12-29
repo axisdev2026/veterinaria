@@ -10,7 +10,14 @@ import { PetImage } from '@/components/ui/PetImage';
 import { GoogleMapsProvider } from '@/lib/GoogleMapsContext';
 import { useOperations } from '@/lib/operations/OperationsContext';
 import * as api from '@/lib/operations/api';
-import { calculateHomeVisit, HOME_VISIT_TAX_RATE, roundMoney } from '@/lib/operations/homeVisit';
+import {
+  calculateHomeVisit,
+  drivingDistanceKm,
+  estimatedDrivingKm,
+  HOME_VISIT_TAX_RATE,
+  roundMoney,
+  type HomeVisitDistanceSource,
+} from '@/lib/operations/homeVisit';
 import type { PetRecord } from '@/lib/operations/types';
 import BuscadorDireccionMaps, { DireccionCompleta } from '@/components/mapa/BuscadorDireccionMaps';
 import {
@@ -79,6 +86,11 @@ function RequestServiceContent() {
   const [notes, setNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [homeDistance, setHomeDistance] = useState<{
+    km: number | null;
+    source: HomeVisitDistanceSource | null;
+    loading: boolean;
+  }>({ km: null, source: null, loading: false });
 
   useEffect(() => {
     let active = true;
@@ -134,15 +146,46 @@ function RequestServiceContent() {
     (sum, s) => sum + (s.has_tax ? Number(s.base_price) * (Number(s.tax_rate) / 100) : 0),
     0
   );
-  // Tarifa de domicilio configurada por la clínica: cuota fija + costo por km (distancia en línea recta).
+  // Distancia real de manejo (OSRM) con respaldo en línea recta + 30%, igual que BOXEE.
+  useEffect(() => {
+    if (locationType !== 'home_visit' || !selectedBranch) {
+      setHomeDistance({ km: null, source: null, loading: false });
+      return;
+    }
+    if (selectedBranch.home_visit_mode !== 'distance') {
+      setHomeDistance({ km: null, source: null, loading: false });
+      return;
+    }
+    const origin = { lat: selectedBranch.lat, lng: selectedBranch.lng };
+    const destination = { lat: addressInfo.lat, lng: addressInfo.lng };
+    const estimate = estimatedDrivingKm(origin, destination);
+    if (estimate === null) {
+      setHomeDistance({ km: null, source: null, loading: false });
+      return;
+    }
+    let active = true;
+    setHomeDistance({ km: estimate, source: 'estimate', loading: true });
+    drivingDistanceKm(origin, destination).then((result) => {
+      if (!active) return;
+      setHomeDistance({ km: result.km, source: result.source, loading: false });
+    });
+    return () => {
+      active = false;
+    };
+  }, [
+    locationType,
+    selectedBranch?.id,
+    selectedBranch?.lat,
+    selectedBranch?.lng,
+    selectedBranch?.home_visit_mode,
+    addressInfo.lat,
+    addressInfo.lng,
+  ]);
+
+  // Tarifa de domicilio configurada por la clínica (fija o por distancia tipo BOXEE).
   const homeVisit = useMemo(
-    () =>
-      calculateHomeVisit(
-        selectedBranch,
-        selectedBranch ? { lat: selectedBranch.lat, lng: selectedBranch.lng } : null,
-        { lat: addressInfo.lat, lng: addressInfo.lng }
-      ),
-    [selectedBranch, addressInfo.lat, addressInfo.lng]
+    () => calculateHomeVisit(selectedBranch, homeDistance.km),
+    [selectedBranch, homeDistance.km]
   );
   const homeFee = locationType === 'home_visit' ? homeVisit.fee : 0;
   const rawHomeFeeTax = locationType === 'home_visit' ? homeFee * HOME_VISIT_TAX_RATE : 0;
@@ -150,8 +193,7 @@ function RequestServiceContent() {
   const totalTax = roundMoney(taxServices + rawHomeFeeTax);
   const totalEstimated = roundMoney(subtotalServices + homeFee + taxServices + rawHomeFeeTax);
   const totalDuration = chosenServices.reduce((sum, s) => sum + (s.duration_minutes || 30), 0) || 30;
-  const selectedBranchHasHomeRates =
-    Number(selectedBranch?.home_visit_fee ?? 0) > 0 || Number(selectedBranch?.home_visit_per_km ?? 0) > 0;
+  const selectedBranchHasHomeRates = homeVisit.hasRate;
 
   const toggleService = (id: string) => {
     setSelectedServices((prev) =>
@@ -231,6 +273,7 @@ function RequestServiceContent() {
             : selectedBranch?.address ?? null,
         lat: locationType === 'home_visit' ? addressInfo.lat ?? null : selectedBranch?.lat ?? null,
         lng: locationType === 'home_visit' ? addressInfo.lng ?? null : selectedBranch?.lng ?? null,
+        distanceKm: locationType === 'home_visit' ? homeVisit.distanceKm : null,
         scheduledDate: selectedDate,
         startTime: `${selectedTime}:00`,
         endTime: `${addMinutesToTime(selectedTime, totalDuration)}:00`,
@@ -403,22 +446,48 @@ function RequestServiceContent() {
                 <div className="mt-3 bg-pawsBlue-50 border border-pawsBlue-100 rounded-2xl p-3 text-[10px] font-bold text-slate-600 flex flex-col gap-1">
                   {!selectedBranchHasHomeRates ? (
                     <span>Esta sucursal no tiene cargo por visita a domicilio configurado.</span>
+                  ) : homeVisit.mode === 'fixed' ? (
+                    <>
+                      <span className="flex justify-between gap-2">
+                        <span>Precio fijo por visita</span>
+                        <span className="text-slate-900">{api.formatMoney(homeVisit.fee)}</span>
+                      </span>
+                      <span className="flex justify-between gap-2 pt-1 border-t border-pawsBlue-100 text-xs">
+                        <span>Cargo por domicilio + IVA</span>
+                        <span className="text-pawsBlue-700 font-black">
+                          {api.formatMoney(homeFee + homeFeeTax)}
+                        </span>
+                      </span>
+                    </>
                   ) : (
                     <>
                       <span className="flex justify-between gap-2">
-                        <span>Cuota fija</span>
-                        <span className="text-slate-900">{api.formatMoney(selectedBranch.home_visit_fee)}</span>
+                        <span>Precio base (incluye {homeVisit.kmIncluded} km)</span>
+                        <span className="text-slate-900">{api.formatMoney(homeVisit.baseFee)}</span>
                       </span>
-                      <span className="flex justify-between gap-2">
-                        <span>Costo por km</span>
-                        <span className="text-slate-900">
-                          {api.formatMoney(selectedBranch.home_visit_per_km)} / km
-                        </span>
-                      </span>
-                      {homeVisit.distanceKm !== null && (
+                      {homeDistance.km !== null && (
                         <span className="flex justify-between gap-2">
-                          <span>Distancia aprox. (línea recta)</span>
-                          <span className="text-slate-900">{homeVisit.distanceKm.toFixed(2)} km</span>
+                          <span>
+                            Distancia {homeDistance.source === 'osrm' ? 'en ruta' : 'estimada'}
+                            {homeDistance.loading ? '…' : ''}
+                          </span>
+                          <span className="text-slate-900">{homeDistance.km.toFixed(2)} km</span>
+                        </span>
+                      )}
+                      {homeVisit.extraKm > 0 && (
+                        <span className="flex justify-between gap-2">
+                          <span>
+                            {homeVisit.extraKm} km extra × {api.formatMoney(homeVisit.perExtraKm)}
+                          </span>
+                          <span className="text-slate-900">
+                            {api.formatMoney(homeVisit.extraKm * homeVisit.perExtraKm)}
+                          </span>
+                        </span>
+                      )}
+                      {homeVisit.capped && homeVisit.cap > 0 && (
+                        <span className="flex justify-between gap-2 text-emerald-700">
+                          <span>Tope máximo aplicado</span>
+                          <span>{api.formatMoney(homeVisit.cap)}</span>
                         </span>
                       )}
                       <span className="flex justify-between gap-2 pt-1 border-t border-pawsBlue-100 text-xs">
@@ -659,14 +728,28 @@ function RequestServiceContent() {
           )}
           {locationType === 'home_visit' && (
             <div className="flex flex-col gap-1 pt-1 border-t border-slate-100">
-              {homeVisit.distanceKm !== null && (
+              {homeVisit.mode === 'distance' && homeVisit.distanceKm !== null && (
                 <div className="flex justify-between gap-2">
-                  <span>Distancia a sucursal</span>
+                  <span>
+                    Distancia {homeDistance.source === 'osrm' ? 'en ruta' : 'estimada'}
+                  </span>
                   <span className="text-slate-900">{homeVisit.distanceKm.toFixed(2)} km</span>
                 </div>
               )}
+              {homeVisit.mode === 'distance' && homeVisit.extraKm > 0 && (
+                <div className="flex justify-between gap-2">
+                  <span>
+                    {homeVisit.extraKm} km extra × {api.formatMoney(homeVisit.perExtraKm)}
+                  </span>
+                  <span className="text-slate-900">
+                    {api.formatMoney(homeVisit.extraKm * homeVisit.perExtraKm)}
+                  </span>
+                </div>
+              )}
               <div className="flex justify-between gap-2">
-                <span>Visita a domicilio</span>
+                <span>
+                  Visita a domicilio{homeVisit.mode === 'fixed' ? ' (precio fijo)' : ' (base + km extra)'}
+                </span>
                 <span className="text-slate-900">{api.formatMoney(homeFee)}</span>
               </div>
               {homeFeeTax > 0 && (

@@ -7,9 +7,11 @@ import { Badge3D } from '@/components/ui/Badge3D';
 import { Input3D } from '@/components/ui/Input3D';
 import { useOperations } from '@/lib/operations/OperationsContext';
 import * as api from '@/lib/operations/api';
+import { calculateHomeVisit, HOME_VISIT_TAX_RATE, roundMoney } from '@/lib/operations/homeVisit';
 import {
   SERVICE_CATEGORY_LABELS,
   SERVICE_CATEGORY_OPTIONS,
+  SERVICE_ICON_OPTIONS,
   SERVICE_ROLE_OPTIONS,
   type Branch,
   type ServiceCatalogItem,
@@ -32,6 +34,8 @@ import {
   X,
   ClipboardList,
   MapPin,
+  Palette,
+  Route,
 } from 'lucide-react';
 
 const EMPTY_FORM: ServiceCatalogInput = {
@@ -48,14 +52,20 @@ const EMPTY_FORM: ServiceCatalogInput = {
 };
 
 interface RateDraft {
+  mode: 'fixed' | 'distance';
   fee: string;
   perKm: string;
+  kmIncluded: string;
+  cap: string;
 }
 
 function rateDraftFromBranch(branch: Branch): RateDraft {
   return {
+    mode: branch.home_visit_mode === 'distance' ? 'distance' : 'fixed',
     fee: String(Number(branch.home_visit_fee ?? 0)),
     perKm: String(Number(branch.home_visit_per_km ?? 0)),
+    kmIncluded: String(Number(branch.home_visit_km_included ?? 5)),
+    cap: String(Number(branch.home_visit_cap ?? 0)),
   };
 }
 
@@ -232,9 +242,18 @@ export default function AdminServicesPage() {
   const handleSaveRates = async (branch: Branch) => {
     const draft = rateDrafts[branch.id] ?? rateDraftFromBranch(branch);
     const fee = Number(draft.fee);
-    const perKm = Number(draft.perKm);
-    if (!Number.isFinite(fee) || fee < 0 || !Number.isFinite(perKm) || perKm < 0) {
-      setError('Las tarifas de domicilio deben ser números mayores o iguales a 0.');
+    const perKm = draft.mode === 'distance' ? Number(draft.perKm) : 0;
+    const kmIncluded = draft.mode === 'distance' ? Number(draft.kmIncluded) : 5;
+    const cap = draft.mode === 'distance' ? Number(draft.cap) : 0;
+    if (!Number.isFinite(fee) || fee < 0) {
+      setError('El precio base debe ser un número mayor o igual a 0.');
+      return;
+    }
+    if (
+      draft.mode === 'distance' &&
+      (!Number.isFinite(perKm) || perKm < 0 || !Number.isFinite(kmIncluded) || kmIncluded < 0 || !Number.isFinite(cap) || cap < 0)
+    ) {
+      setError('Los campos de tarifa por distancia deben ser números mayores o iguales a 0.');
       return;
     }
     setSavingRateBranchId(branch.id);
@@ -242,8 +261,11 @@ export default function AdminServicesPage() {
     setSuccess(null);
     try {
       await api.updateBranchHomeVisitRates(branch.id, {
+        homeVisitMode: draft.mode,
         homeVisitFee: fee,
         homeVisitPerKm: perKm,
+        homeVisitKmIncluded: kmIncluded,
+        homeVisitCap: cap,
       });
       setSuccess(`Tarifas de visita a domicilio guardadas para ${branch.name}.`);
       await refreshCatalog();
@@ -404,13 +426,54 @@ export default function AdminServicesPage() {
               required
             />
 
-            <Input3D
-              label="Icono (opcional, emoji)"
-              placeholder="🩺 ✂️ 💉 🐾"
-              maxLength={8}
-              value={form.icon ?? ''}
-              onChange={(e) => setForm((f) => ({ ...f, icon: e.target.value }))}
-            />
+            <div className="md:col-span-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="text-[11px] font-black text-slate-400 tracking-wider uppercase flex items-center gap-1">
+                  <Palette className="w-4 h-4" /> Icono del servicio
+                </label>
+                <div className="flex items-center gap-2">
+                  <span className="text-[10px] font-bold text-slate-400">Seleccionado:</span>
+                  <span className="w-9 h-9 rounded-xl bg-pawsBlue-50 border-2 border-pawsBlue-200 flex items-center justify-center text-lg">
+                    {form.icon || '🐾'}
+                  </span>
+                  <input
+                    type="text"
+                    value={form.icon ?? ''}
+                    onChange={(e) => setForm((f) => ({ ...f, icon: e.target.value }))}
+                    maxLength={8}
+                    placeholder="Otro"
+                    aria-label="Otro icono personalizado"
+                    className="w-16 rounded-xl bg-[#F6F6F8] border border-slate-200/80 py-2 px-2 text-center text-sm font-bold text-slate-900 outline-none focus:bg-white focus:border-black"
+                  />
+                </div>
+              </div>
+              <div className="mt-2 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-2 bg-[#F6F6F8] border border-slate-200/80 rounded-2xl p-3">
+                {SERVICE_ICON_OPTIONS.map((option) => {
+                  const selected = form.icon === option.emoji;
+                  return (
+                    <button
+                      key={option.emoji}
+                      type="button"
+                      title={option.label}
+                      aria-label={option.label}
+                      aria-pressed={selected}
+                      onClick={() => setForm((f) => ({ ...f, icon: option.emoji }))}
+                      className={`py-2 px-2 rounded-2xl flex items-center gap-1.5 border-2 transition-all ${
+                        selected
+                          ? 'bg-black border-black text-white shadow-md'
+                          : 'bg-white border-slate-200 text-slate-800 hover:border-pawsBlue-300 hover:bg-pawsBlue-50'
+                      }`}
+                    >
+                      <span className="text-lg leading-none shrink-0">{option.emoji}</span>
+                      <span className="text-[10px] font-black truncate">{option.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="text-[10px] font-semibold text-slate-400 mt-1.5">
+                Toca un icono de la lista para elegirlo; el recuadro de arriba muestra el icono seleccionado.
+              </p>
+            </div>
 
             <div className="flex items-end gap-3">
               <label className="flex items-center gap-2 bg-[#F6F6F8] rounded-2xl px-4 py-3.5 border border-slate-200/80 text-xs font-black text-slate-700 cursor-pointer flex-1">
@@ -594,10 +657,12 @@ export default function AdminServicesPage() {
             <Home className="w-5 h-5 text-pawsBlue-500" /> Tarifas de visita a domicilio
           </h2>
           <p className="text-[11px] font-semibold text-slate-500 mt-1">
-            Configura por sucursal una cuota fija, un costo por kilómetro o ambos. El cargo se calcula como{' '}
-            <span className="font-black text-slate-700">cuota fija + (costo por km × distancia)</span> desde la
-            sucursal hasta el domicilio del cliente, más IVA (16%). La distancia se mide en línea recta con las
-            coordenadas GPS de la sucursal y del pin del domicilio.
+            Elige por sucursal entre <span className="font-black text-slate-700">precio fijo</span> o{' '}
+            <span className="font-black text-slate-700">por distancia (modelo tipo Boxee)</span>. En modo distancia:
+            precio base o “banderazo” con kilómetros incluidos + precio por cada kilómetro extra (los km extra se
+            cobran de uno en uno, redondeando hacia arriba) y tope máximo opcional. La distancia es la{' '}
+            <span className="font-black text-slate-700">ruta real de manejo</span> (OSRM); si el servicio de rutas no
+            responde se usa línea recta + 30%. Se suma IVA (16%).
           </p>
         </div>
 
@@ -612,10 +677,29 @@ export default function AdminServicesPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {branches.map((branch) => {
               const draft = rateDrafts[branch.id] ?? rateDraftFromBranch(branch);
-              const feeNum = Number(draft.fee) || 0;
-              const perKmNum = Number(draft.perKm) || 0;
-              const example = feeNum + perKmNum * 5;
+              const feeNum = Math.max(0, Number(draft.fee) || 0);
+              const perKmNum = Math.max(0, Number(draft.perKm) || 0);
+              const kmIncludedNum = Math.max(0, Number(draft.kmIncluded) || 0);
+              const capNum = Math.max(0, Number(draft.cap) || 0);
+              const previewConfig = {
+                home_visit_mode: draft.mode,
+                home_visit_fee: feeNum,
+                home_visit_per_km: perKmNum,
+                home_visit_km_included: kmIncludedNum,
+                home_visit_cap: capNum,
+              };
+              const examples = [5, 10, 20].map((km) => {
+                const calc = calculateHomeVisit(previewConfig, km);
+                return { km, calc, total: roundMoney(calc.fee * (1 + HOME_VISIT_TAX_RATE)) };
+              });
+              const hasRate =
+                draft.mode === 'fixed' ? feeNum > 0 : feeNum > 0 || perKmNum > 0;
               const hasCoords = typeof branch.lat === 'number' && typeof branch.lng === 'number';
+              const updateDraft = (patch: Partial<RateDraft>) =>
+                setRateDrafts((prev) => ({
+                  ...prev,
+                  [branch.id]: { ...draft, ...patch },
+                }));
               return (
                 <Card3D
                   key={branch.id}
@@ -641,48 +725,118 @@ export default function AdminServicesPage() {
                     </p>
                   )}
 
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => updateDraft({ mode: 'fixed' })}
+                      className={`py-2.5 px-3 rounded-2xl border-2 flex items-center justify-center gap-1.5 text-xs font-black transition ${
+                        draft.mode === 'fixed'
+                          ? 'bg-black border-black text-white shadow-md'
+                          : 'bg-[#F6F6F8] border-slate-200 text-slate-600 hover:bg-slate-100'
+                      }`}
+                    >
+                      <Home className="w-3.5 h-3.5" /> Precio fijo
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => updateDraft({ mode: 'distance' })}
+                      className={`py-2.5 px-3 rounded-2xl border-2 flex items-center justify-center gap-1.5 text-xs font-black transition ${
+                        draft.mode === 'distance'
+                          ? 'bg-black border-black text-white shadow-md'
+                          : 'bg-[#F6F6F8] border-slate-200 text-slate-600 hover:bg-slate-100'
+                      }`}
+                    >
+                      <Route className="w-3.5 h-3.5" /> Por distancia
+                    </button>
+                  </div>
+
+                  {draft.mode === 'fixed' ? (
                     <Input3D
-                      label="Cuota fija (MXN)"
+                      label="Precio fijo por visita (MXN)"
                       type="number"
                       min={0}
                       step="0.01"
                       inputMode="decimal"
                       icon={<DollarSign className="w-4 h-4 text-slate-400" />}
                       value={draft.fee}
-                      onChange={(e) =>
-                        setRateDrafts((prev) => ({
-                          ...prev,
-                          [branch.id]: { ...draft, fee: e.target.value },
-                        }))
-                      }
+                      onChange={(e) => updateDraft({ fee: e.target.value })}
                     />
-                    <Input3D
-                      label="Costo por km (MXN)"
-                      type="number"
-                      min={0}
-                      step="0.01"
-                      inputMode="decimal"
-                      icon={<DollarSign className="w-4 h-4 text-slate-400" />}
-                      value={draft.perKm}
-                      onChange={(e) =>
-                        setRateDrafts((prev) => ({
-                          ...prev,
-                          [branch.id]: { ...draft, perKm: e.target.value },
-                        }))
-                      }
-                    />
-                  </div>
+                  ) : (
+                    <div className="grid grid-cols-2 gap-3">
+                      <Input3D
+                        label="Precio base / banderazo (MXN)"
+                        type="number"
+                        min={0}
+                        step="0.01"
+                        inputMode="decimal"
+                        icon={<DollarSign className="w-4 h-4 text-slate-400" />}
+                        value={draft.fee}
+                        onChange={(e) => updateDraft({ fee: e.target.value })}
+                      />
+                      <Input3D
+                        label="Km incluidos"
+                        type="number"
+                        min={0}
+                        step="0.5"
+                        inputMode="decimal"
+                        value={draft.kmIncluded}
+                        onChange={(e) => updateDraft({ kmIncluded: e.target.value })}
+                      />
+                      <Input3D
+                        label="Precio por km extra (MXN)"
+                        type="number"
+                        min={0}
+                        step="0.01"
+                        inputMode="decimal"
+                        icon={<DollarSign className="w-4 h-4 text-slate-400" />}
+                        value={draft.perKm}
+                        onChange={(e) => updateDraft({ perKm: e.target.value })}
+                      />
+                      <Input3D
+                        label="Tope máximo (0 = sin tope)"
+                        type="number"
+                        min={0}
+                        step="0.01"
+                        inputMode="decimal"
+                        icon={<DollarSign className="w-4 h-4 text-slate-400" />}
+                        value={draft.cap}
+                        onChange={(e) => updateDraft({ cap: e.target.value })}
+                      />
+                    </div>
+                  )}
 
-                  <p className="text-[10px] font-bold text-slate-500 bg-slate-50 rounded-xl p-2.5">
-                    Ejemplo a 5 km: {api.formatMoney(example)} + IVA ={' '}
-                    <span className="text-slate-900 font-black">{api.formatMoney(example * 1.16)}</span>
-                    {feeNum === 0 && perKmNum === 0 && (
+                  <div className="text-[10px] font-bold text-slate-500 bg-slate-50 rounded-xl p-2.5 flex flex-col gap-1">
+                    <span className="text-[9px] font-black uppercase tracking-wider text-slate-400">
+                      Ejemplos con tu tarifa (IVA 16% incluido)
+                    </span>
+                    {examples.map(({ km, calc, total }) => (
+                      <span key={km} className="flex items-start justify-between gap-2">
+                        <span>
+                          A {km} km
+                          {calc.mode === 'distance' && (
+                            <span className="font-semibold text-slate-400">
+                              {' '}
+                              ({calc.extraKm > 0 ? `${calc.extraKm} km extra` : 'dentro de los km incluidos'}
+                              {calc.capped ? ', tope aplicado' : ''})
+                            </span>
+                          )}
+                        </span>
+                        <span className="text-right shrink-0">
+                          <span className="text-slate-900 font-black">{api.formatMoney(total)}</span>
+                          {calc.mode === 'distance' && (
+                            <span className="block text-[9px] font-semibold text-slate-400">
+                              cargo {api.formatMoney(calc.fee)} + IVA
+                            </span>
+                          )}
+                        </span>
+                      </span>
+                    ))}
+                    {!hasRate && (
                       <span className="block text-amber-700 mt-1">
                         Ahora mismo la visita a domicilio no tiene cargo configurado.
                       </span>
                     )}
-                  </p>
+                  </div>
 
                   <div className="flex justify-end">
                     <Button3D

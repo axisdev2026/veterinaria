@@ -90,6 +90,9 @@ export interface FeedAppointment {
   final_cost: number | null;
   home_visit_fee: number | null;
   home_visit_distance_km: number | null;
+  home_visit_mode: string | null;
+  home_visit_km_included: number | null;
+  home_visit_extra_km: number | null;
   payment_method: string;
   notes: string | null;
   cancelled_reason: string | null;
@@ -134,8 +137,11 @@ export interface Branch {
   open_time: string;
   close_time: string;
   working_days: number[];
+  home_visit_mode: 'fixed' | 'distance';
   home_visit_fee: number;
   home_visit_per_km: number;
+  home_visit_km_included: number;
+  home_visit_cap: number;
   created_at?: string;
 }
 
@@ -188,6 +194,40 @@ export const SERVICE_ROLE_OPTIONS: { value: string; label: string }[] = [
   { value: 'groomer', label: 'Estilista' },
   { value: 'manager', label: 'Gerente' },
   { value: 'admin', label: 'Administrador' },
+];
+
+/** Iconos precargados para seleccionar al crear o editar un servicio. */
+export const SERVICE_ICON_OPTIONS: { emoji: string; label: string }[] = [
+  { emoji: '🩺', label: 'Consulta' },
+  { emoji: '💉', label: 'Vacuna' },
+  { emoji: '💊', label: 'Medicamento' },
+  { emoji: '🩹', label: 'Curas' },
+  { emoji: '🦴', label: 'Cirugía / huesos' },
+  { emoji: '🦷', label: 'Dental' },
+  { emoji: '🔬', label: 'Laboratorio' },
+  { emoji: '🩻', label: 'Rayos X' },
+  { emoji: '🧬', label: 'Genética' },
+  { emoji: '🌡️', label: 'Signos vitales' },
+  { emoji: '🧪', label: 'Análisis' },
+  { emoji: '🩸', label: 'Muestra de sangre' },
+  { emoji: '💧', label: 'Hidratación' },
+  { emoji: '🏥', label: 'Hospitalización' },
+  { emoji: '🚑', label: 'Urgencias' },
+  { emoji: '🛡️', label: 'Prevención' },
+  { emoji: '✂️', label: 'Estética' },
+  { emoji: '🛁', label: 'Baño' },
+  { emoji: '🧼', label: 'Limpieza' },
+  { emoji: '🪮', label: 'Cepillado' },
+  { emoji: '🐾', label: 'General' },
+  { emoji: '🐶', label: 'Perros' },
+  { emoji: '🐱', label: 'Gatos' },
+  { emoji: '🐰', label: 'Conejos' },
+  { emoji: '🐦', label: 'Aves' },
+  { emoji: '🦎', label: 'Reptiles' },
+  { emoji: '🐹', label: 'Roedores' },
+  { emoji: '🐛', label: 'Desparasitación' },
+  { emoji: '🦟', label: 'Antipulgas' },
+  { emoji: '❤️', label: 'Cuidado especial' },
 ];
 
 export type DayOfWeek =
@@ -495,6 +535,8 @@ export interface CreateAppointmentInput {
   address: string | null;
   lat: number | null;
   lng: number | null;
+  /** Distancia de manejo (km) calculada con OSRM o estimada; el servidor calcula el cargo. */
+  distanceKm?: number | null;
   scheduledDate: string;
   startTime: string;
   endTime: string;

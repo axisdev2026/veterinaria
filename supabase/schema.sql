@@ -22,8 +22,11 @@ CREATE TABLE IF NOT EXISTS public.branches (
     address TEXT NOT NULL,
     phone TEXT,
     is_active BOOLEAN DEFAULT TRUE NOT NULL,
+    home_visit_mode TEXT DEFAULT 'fixed' NOT NULL CHECK (home_visit_mode IN ('fixed', 'distance')),
     home_visit_fee NUMERIC(10,2) DEFAULT 0.00 NOT NULL CHECK (home_visit_fee >= 0),
     home_visit_per_km NUMERIC(10,2) DEFAULT 0.00 NOT NULL CHECK (home_visit_per_km >= 0),
+    home_visit_km_included NUMERIC(6,1) DEFAULT 5 NOT NULL CHECK (home_visit_km_included >= 0),
+    home_visit_cap NUMERIC(10,2) DEFAULT 0.00 NOT NULL CHECK (home_visit_cap >= 0),
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL
 );
 
@@ -193,6 +196,9 @@ CREATE TABLE IF NOT EXISTS public.appointments (
     final_cost NUMERIC(10,2),
     home_visit_fee NUMERIC(10,2) DEFAULT 0.00 NOT NULL,
     home_visit_distance_km NUMERIC(10,3),
+    home_visit_mode TEXT,
+    home_visit_km_included NUMERIC(6,1),
+    home_visit_extra_km INT,
     payment_method TEXT DEFAULT 'cash' NOT NULL,
     notes TEXT,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL

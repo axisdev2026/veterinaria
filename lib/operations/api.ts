@@ -63,7 +63,7 @@ export async function fetchAppointmentsFeed(): Promise<FeedAppointment[]> {
 export async function fetchBranches(): Promise<Branch[]> {
   const { data, error } = await supabase()
     .from('branches')
-    .select('id, name, address, phone, lat, lng, manager_name, is_active, open_time, close_time, working_days, home_visit_fee, home_visit_per_km, created_at')
+    .select('id, name, address, phone, lat, lng, manager_name, is_active, open_time, close_time, working_days, home_visit_mode, home_visit_fee, home_visit_per_km, home_visit_km_included, home_visit_cap, created_at')
     .order('name');
   return unwrap(data as Branch[] | null, error, []);
 }
@@ -273,13 +273,22 @@ export async function deleteService(id: string): Promise<void> {
 
 export async function updateBranchHomeVisitRates(
   branchId: string,
-  rates: { homeVisitFee: number; homeVisitPerKm: number }
+  rates: {
+    homeVisitMode: 'fixed' | 'distance';
+    homeVisitFee: number;
+    homeVisitPerKm: number;
+    homeVisitKmIncluded: number;
+    homeVisitCap: number;
+  }
 ): Promise<void> {
   const { error } = await supabase()
     .from('branches')
     .update({
+      home_visit_mode: rates.homeVisitMode === 'distance' ? 'distance' : 'fixed',
       home_visit_fee: Math.max(0, Number(rates.homeVisitFee) || 0),
       home_visit_per_km: Math.max(0, Number(rates.homeVisitPerKm) || 0),
+      home_visit_km_included: Math.max(0, Number(rates.homeVisitKmIncluded) || 0),
+      home_visit_cap: Math.max(0, Number(rates.homeVisitCap) || 0),
     })
     .eq('id', branchId);
   if (error) throw new Error(error.message);
@@ -387,8 +396,11 @@ export async function createBranch(input: {
   open_time?: string;
   close_time?: string;
   working_days?: number[];
+  home_visit_mode?: 'fixed' | 'distance';
   home_visit_fee?: number;
   home_visit_per_km?: number;
+  home_visit_km_included?: number;
+  home_visit_cap?: number;
 }): Promise<Branch> {
   const { data, error } = await supabase()
     .from('branches')
@@ -397,8 +409,11 @@ export async function createBranch(input: {
       open_time: input.open_time ?? '09:00',
       close_time: input.close_time ?? '19:00',
       working_days: input.working_days ?? [1, 2, 3, 4, 5, 6],
+      home_visit_mode: input.home_visit_mode ?? 'fixed',
       home_visit_fee: input.home_visit_fee ?? 0,
       home_visit_per_km: input.home_visit_per_km ?? 0,
+      home_visit_km_included: input.home_visit_km_included ?? 5,
+      home_visit_cap: input.home_visit_cap ?? 0,
       is_active: true,
     })
     .select('*')
@@ -422,8 +437,11 @@ export async function updateBranch(
       | 'open_time'
       | 'close_time'
       | 'working_days'
+      | 'home_visit_mode'
       | 'home_visit_fee'
       | 'home_visit_per_km'
+      | 'home_visit_km_included'
+      | 'home_visit_cap'
     >
   >
 ): Promise<void> {
@@ -698,6 +716,7 @@ export async function createAppointment(input: CreateAppointmentInput): Promise<
     p_address: input.address,
     p_lat: input.lat,
     p_lng: input.lng,
+    p_distance_km: input.distanceKm ?? null,
     p_scheduled_date: input.scheduledDate,
     p_scheduled_start_time: input.startTime,
     p_scheduled_end_time: input.endTime,
@@ -753,11 +772,13 @@ export async function updateDriverTracking(
 
 export async function switchAppointmentModality(
   appointmentId: string,
-  target: AppointmentLocationType
+  target: AppointmentLocationType,
+  distanceKm?: number | null
 ): Promise<void> {
   const { error } = await supabase().rpc('switch_appointment_modality', {
     p_appointment_id: appointmentId,
     p_target: target,
+    p_distance_km: distanceKm ?? null,
   });
   if (error) throw new Error(error.message);
 }

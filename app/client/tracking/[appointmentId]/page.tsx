@@ -10,6 +10,7 @@ import { PetImage } from '@/components/ui/PetImage';
 import { Button3D } from '@/components/ui/Button3D';
 import { useOperations } from '@/lib/operations/OperationsContext';
 import * as api from '@/lib/operations/api';
+import { drivingDistanceKm } from '@/lib/operations/homeVisit';
 import {
   APPOINTMENT_STATUS_COLORS,
   APPOINTMENT_STATUS_LABELS,
@@ -49,7 +50,7 @@ const STATUS_FLOW: AppointmentStatus[] = [
 function TrackingContent() {
   const params = useParams<{ appointmentId: string }>();
   const appointmentId = params.appointmentId;
-  const { feed, feedLoading, setStatus, changeModality, refreshFeed, reschedule } = useOperations();
+  const { feed, feedLoading, profile, setStatus, changeModality, refreshFeed, reschedule } = useOperations();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showReschedule, setShowReschedule] = useState(false);
@@ -164,7 +165,21 @@ function TrackingContent() {
     setBusy(true);
     setError(null);
     try {
-      await changeModality(appointment.id, target);
+      let distanceKm: number | null = null;
+      if (
+        target === 'home_visit' &&
+        appointment.branch_lat != null &&
+        appointment.branch_lng != null &&
+        profile?.lat != null &&
+        profile?.lng != null
+      ) {
+        const result = await drivingDistanceKm(
+          { lat: appointment.branch_lat, lng: appointment.branch_lng },
+          { lat: profile.lat, lng: profile.lng }
+        );
+        distanceKm = result.km;
+      }
+      await changeModality(appointment.id, target, distanceKm);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo cambiar la modalidad.');
     } finally {
@@ -352,7 +367,11 @@ function TrackingContent() {
                 <span>
                   Visita a domicilio
                   {appointment.home_visit_distance_km != null
-                    ? ` (${Number(appointment.home_visit_distance_km).toFixed(2)} km)`
+                    ? ` (${Number(appointment.home_visit_distance_km).toFixed(2)} km${
+                        appointment.home_visit_extra_km
+                          ? `, ${appointment.home_visit_extra_km} km extra`
+                          : ''
+                      })`
                     : ''}
                 </span>
                 <span className="font-black text-slate-900">
