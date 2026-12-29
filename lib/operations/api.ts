@@ -195,6 +195,53 @@ export async function markAllNotificationsRead(): Promise<void> {
   if (error) throw new Error(error.message);
 }
 
+export interface AppointmentMessage {
+  id: string;
+  appointment_id: string;
+  sender_id: string;
+  sender_name: string;
+  sender_role: string;
+  body: string;
+  created_at: string;
+}
+
+export async function fetchAppointmentMessages(
+  appointmentId: string
+): Promise<AppointmentMessage[]> {
+  const { data, error } = await supabase()
+    .from('appointment_messages')
+    .select('id, appointment_id, sender_id, sender_name, sender_role, body, created_at')
+    .eq('appointment_id', appointmentId)
+    .order('created_at', { ascending: true })
+    .limit(300);
+  return unwrap(data as AppointmentMessage[] | null, error, []);
+}
+
+export async function sendAppointmentMessage(
+  appointmentId: string,
+  body: string
+): Promise<AppointmentMessage> {
+  const clean = body.trim();
+  if (!clean) throw new Error('Escribe un mensaje.');
+  if (clean.length > 1000) throw new Error('El mensaje es demasiado largo (máximo 1000 caracteres).');
+  const client = supabase();
+  const {
+    data: { user },
+  } = await client.auth.getUser();
+  if (!user) throw new Error('Debes iniciar sesión para enviar mensajes.');
+  const { data, error } = await client
+    .from('appointment_messages')
+    .insert({
+      appointment_id: appointmentId,
+      sender_id: user.id,
+      body: clean,
+    })
+    .select('id, appointment_id, sender_id, sender_name, sender_role, body, created_at')
+    .single();
+  if (error) throw new Error(error.message);
+  return data as AppointmentMessage;
+}
+
 export async function fetchServices(): Promise<ServiceCatalogItem[]> {
   const { data, error } = await supabase()
     .from('services_catalog')

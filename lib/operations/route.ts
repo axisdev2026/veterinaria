@@ -5,11 +5,25 @@ export interface RoutePoint {
   lng: number;
 }
 
+/** Maniobra de OSRM (paso a paso para la navegación tipo Uber). */
+export interface RouteStep {
+  name: string;
+  /** Tipo de maniobra: turn, depart, arrive, roundabout, merge, fork, etc. */
+  type: string;
+  /** Modificador: left, right, slight left, straight, uturn... */
+  modifier: string;
+  location: RoutePoint;
+  distanceMeters: number;
+}
+
 export interface DrivingRoute {
   points: RoutePoint[];
   distanceKm: number;
   durationMinutes: number;
   source: 'osrm' | 'estimate';
+  durationSeconds?: number;
+  distanceMeters?: number;
+  steps?: RouteStep[];
 }
 
 const OSRM_BASE = 'https://router.project-osrm.org/route/v1/driving';
@@ -26,16 +40,31 @@ function isValidPoint(point: Partial<RoutePoint> | null | undefined): point is R
 
 function fallbackRoute(origin: RoutePoint, destination: RoutePoint): DrivingRoute {
   const km = estimatedDrivingKm(origin, destination) ?? 0;
+  const durationMinutes = Math.max(1, Math.round((km / 24) * 60));
   return {
     points: [origin, destination],
     distanceKm: km,
-    durationMinutes: Math.max(1, Math.round((km / 24) * 60)),
+    durationMinutes,
     source: 'estimate',
+    durationSeconds: durationMinutes * 60,
+    distanceMeters: Math.round(km * 1000),
+    steps: [],
+  };
+}
+
+interface OsrmStep {
+  name?: string;
+  distance?: number;
+  maneuver?: {
+    type?: string;
+    modifier?: string;
+    location?: [number, number];
   };
 }
 
 /**
- * Ruta real de manejo con OSRM (geometría para pintar el recorrido y ETA).
+ * Ruta real de manejo con OSRM (geometría para pintar el recorrido, ETA y
+ * maniobras paso a paso para la navegación del chofer).
  * Si el servicio no responde, regresa una estimación en línea recta + 30%
  * para que el panel nunca se quede sin distancia ni tiempo.
  */
@@ -54,7 +83,7 @@ export async function fetchDrivingRoute(
   try {
     const coords = `${origin.lng.toFixed(6)},${origin.lat.toFixed(6)};${destination.lng.toFixed(6)},${destination.lat.toFixed(6)}`;
     const response = await fetch(
-      `${OSRM_BASE}/${coords}?overview=full&geometries=geojson&steps=false&alternatives=false`,
+      `${OSRM_BASE}/${coords}?overview=full&geometries=geojson&steps=true&alternatives=false`,
       { signal: controller.signal }
     );
     if (!response.ok) throw new Error('OSRM no disponible');
@@ -64,6 +93,7 @@ export async function fetchDrivingRoute(
         distance?: number;
         duration?: number;
         geometry?: { coordinates?: [number, number][] };
+        legs?: Array<{ steps?: OsrmStep[] }>;
       }>;
     };
     const route = data?.routes?.[0];
@@ -84,6 +114,27 @@ export async function fetchDrivingRoute(
       .map(([lng, lat]) => ({ lat, lng }))
       .filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lng));
 
+    const steps: RouteStep[] = [];
+    (route?.legs ?? []).forEach((leg) => {
+      (leg.steps ?? []).forEach((step) => {
+        const loc = step.maneuver?.location;
+        if (!loc || loc.length < 2) return;
+        const lat = loc[1];
+        const lng = loc[0];
+        if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+        steps.push({
+          name: step.name || '',
+          type: step.maneuver?.type || '',
+          modifier: step.maneuver?.modifier || '',
+          location: { lat, lng },
+          distanceMeters:
+            typeof step.distance === 'number' && Number.isFinite(step.distance)
+              ? step.distance
+              : 0,
+        });
+      });
+    });
+
     const distanceKm = Math.round((meters / 1000 + Number.EPSILON) * 100) / 100;
     const durationMinutes =
       typeof seconds === 'number' && Number.isFinite(seconds)
@@ -95,6 +146,10 @@ export async function fetchDrivingRoute(
       distanceKm,
       durationMinutes,
       source: 'osrm',
+      durationSeconds:
+        typeof seconds === 'number' && Number.isFinite(seconds) ? seconds : durationMinutes * 60,
+      distanceMeters: meters,
+      steps,
     };
   } catch {
     if (signal?.aborted) return null;

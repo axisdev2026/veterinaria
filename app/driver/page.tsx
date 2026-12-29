@@ -7,6 +7,7 @@ import { Marker, Polyline } from '@react-google-maps/api';
 import MapaBase from '@/components/mapa/MapaBase';
 import { PetImage } from '@/components/ui/PetImage';
 import NotificationCenter from '@/components/notifications/NotificationCenter';
+import ChatTraslado from '@/components/chat/ChatTraslado';
 import { useOperations } from '@/lib/operations/OperationsContext';
 import * as api from '@/lib/operations/api';
 import {
@@ -22,6 +23,35 @@ import {
   playSoftConfirmation,
   unlockAlertAudio,
 } from '@/lib/notifications/alertSound';
+import {
+  currentNotificationPermission,
+  ensureNotificationChannel,
+  pickNativePhoto,
+  requestNotificationPermission as requestDeviceNotificationPermission,
+  showLocalNotification,
+  startDevicePositionWatch,
+  vibrateAlert,
+} from '@/lib/native/device';
+import { isNativeApp } from '@/lib/native/platform';
+import { openExternalUrl } from '@/lib/native/device';
+import { Compass } from 'lucide-react';
+import dynamic from 'next/dynamic';
+import { Linea, MarcadorSvg } from '@/components/mapa/PiezasMapa';
+import {
+  svgPinClinica,
+  svgPinDomicilio,
+  svgVehiculoRumbo,
+  useWakeLock,
+} from '@/lib/operations/tracking';
+
+const MapaNavegacion = dynamic(() => import('@/components/driver/MapaNavegacion'), {
+  ssr: false,
+  loading: () => (
+    <div className="fixed inset-0 z-[90] bg-slate-950 flex items-center justify-center text-white">
+      <Loader2 className="w-6 h-6 animate-spin text-cyan-400" />
+    </div>
+  ),
+});
 import { createClient } from '@/lib/supabase/client';
 import { uploadImage } from '@/lib/storage/uploadImage';
 import {
@@ -184,8 +214,16 @@ function DriverContent() {
   const [profileSaving, setProfileSaving] = useState(false);
   const [profileError, setProfileError] = useState<string | null>(null);
 
+  const [navOpen, setNavOpen] = useState(false);
+  const [navMuted, setNavMuted] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false);
+  const [chatUnread, setChatUnread] = useState(0);
+  const chatOpenRef = useRef(false);
+
   const mapRef = useRef<google.maps.Map | null>(null);
-  const watchIdRef = useRef<number | null>(null);
+  const stopWatchRef = useRef<(() => void) | null>(null);
+  const watchTokenRef = useRef(0);
+  const photoInputRef = useRef<HTMLInputElement | null>(null);
   const myPosRef = useRef<GeoPosition | null>(null);
   const seenAssignmentsRef = useRef<Set<string>>(new Set());
   const routeMetaRef = useRef<{ key: string; origin: RoutePoint | null; at: number }>({
@@ -198,6 +236,14 @@ function DriverContent() {
   useEffect(() => {
     myPosRef.current = myPos;
   }, [myPos]);
+
+  // Mantiene la pantalla encendida mientras está en servicio.
+  useWakeLock(online);
+
+  useEffect(() => {
+    chatOpenRef.current = chatOpen;
+    if (chatOpen) setChatUnread(0);
+  }, [chatOpen]);
 
   const myAppointments = useMemo(() => {
     if (!profile) return [];
@@ -240,6 +286,36 @@ function DriverContent() {
     [alertTripId, unacceptedTrips]
   );
 
+  // Avisa al chofer cuando el cliente escribe en el chat del traslado activo.
+  useEffect(() => {
+    if (!currentTrip?.id || !profile?.id) return undefined;
+    setChatUnread(0);
+    const supabase = createClient();
+    const canal = supabase
+      .channel(`driver-chat-${currentTrip.id}`)
+      .on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'appointment_messages',
+          filter: `appointment_id=eq.${currentTrip.id}`,
+        },
+        (payload) => {
+          const msg = payload.new as api.AppointmentMessage;
+          if (!msg?.id || msg.sender_id === profile.id) return;
+          if (chatOpenRef.current) return;
+          setChatUnread((n) => n + 1);
+          void vibrateAlert('confirm');
+          void showLocalNotification('Nuevo mensaje del cliente', msg.body.slice(0, 140));
+        }
+      )
+      .subscribe();
+    return () => {
+      void supabase.removeChannel(canal);
+    };
+  }, [currentTrip?.id, profile?.id]);
+
   const recentCompleted = useMemo(
     () =>
       myAppointments
@@ -273,62 +349,58 @@ function DriverContent() {
   );
 
   const startGps = useCallback(() => {
-    if (typeof navigator === 'undefined' || !navigator.geolocation) {
-      setGpsStatus('error');
-      setGpsMessage('Este dispositivo no soporta geolocalización.');
-      return;
-    }
-    if (watchIdRef.current !== null) {
-      navigator.geolocation.clearWatch(watchIdRef.current);
-      watchIdRef.current = null;
-    }
+    const token = ++watchTokenRef.current;
+    stopWatchRef.current?.();
+    stopWatchRef.current = null;
     setGpsStatus('requesting');
     setGpsMessage('Solicitando permiso de ubicación...');
-    watchIdRef.current = navigator.geolocation.watchPosition(
-      (position) => {
-        const coords = position.coords;
-        const pos: GeoPosition = {
-          lat: coords.latitude,
-          lng: coords.longitude,
-          heading: Number.isFinite(coords.heading) ? coords.heading : null,
-          speed: Number.isFinite(coords.speed) ? coords.speed : null,
-          accuracy: Number.isFinite(coords.accuracy) ? coords.accuracy : null,
-          updatedAt: new Date().toISOString(),
+    void startDevicePositionWatch({
+      onPosition: (pos) => {
+        const next: GeoPosition = {
+          lat: pos.lat,
+          lng: pos.lng,
+          heading: pos.heading,
+          speed: pos.speed,
+          accuracy: pos.accuracy,
+          updatedAt: pos.updatedAt,
         };
-        myPosRef.current = pos;
-        setMyPos(pos);
+        myPosRef.current = next;
+        setMyPos(next);
         setGpsStatus('active');
         setGpsMessage('GPS activo · ubicación compartida en tiempo real.');
         setTrackingError(null);
       },
-      (err) => {
-        const denied = err.code === err.PERMISSION_DENIED;
-        setGpsStatus(denied ? 'denied' : 'error');
-        setGpsMessage(
-          denied
-            ? 'Permiso de ubicación denegado. Actívalo en tu navegador para compartir tu ubicación.'
-            : 'No se pudo obtener tu ubicación. Revisa tu señal GPS.'
-        );
+      onError: (kind, message) => {
+        setGpsStatus(kind === 'denied' ? 'denied' : 'error');
+        setGpsMessage(message);
       },
-      { enableHighAccuracy: true, maximumAge: 3000, timeout: 20000 }
-    );
+    })
+      .then((stop) => {
+        if (token !== watchTokenRef.current) {
+          stop();
+          return;
+        }
+        stopWatchRef.current = stop;
+      })
+      .catch(() => {
+        if (token === watchTokenRef.current) {
+          setGpsStatus('error');
+          setGpsMessage('No se pudo iniciar el GPS del dispositivo.');
+        }
+      });
   }, []);
 
   const stopGps = useCallback(() => {
-    if (watchIdRef.current !== null && typeof navigator !== 'undefined' && navigator.geolocation) {
-      navigator.geolocation.clearWatch(watchIdRef.current);
-      watchIdRef.current = null;
-    }
+    watchTokenRef.current += 1;
+    stopWatchRef.current?.();
+    stopWatchRef.current = null;
     setGpsStatus('idle');
     setGpsMessage(null);
   }, []);
 
   useEffect(() => {
-    if (typeof Notification === 'undefined') {
-      setNotifPermission('unsupported');
-    } else {
-      setNotifPermission(Notification.permission);
-    }
+    void currentNotificationPermission().then(setNotifPermission);
+    void ensureNotificationChannel();
   }, []);
 
   // Cargar estado en línea guardado
@@ -366,9 +438,9 @@ function DriverContent() {
 
   useEffect(() => {
     return () => {
-      if (watchIdRef.current !== null && typeof navigator !== 'undefined' && navigator.geolocation) {
-        navigator.geolocation.clearWatch(watchIdRef.current);
-      }
+      watchTokenRef.current += 1;
+      stopWatchRef.current?.();
+      stopWatchRef.current = null;
     };
   }, []);
 
@@ -466,28 +538,36 @@ function DriverContent() {
     const newest = unseen[0];
     setAlertTripId(newest.id);
     playAssignmentAlert();
-    if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-      try {
-        new Notification('Nuevo traslado asignado', {
-          body: `${newest.pet_name ?? 'Mascota'} · ${newest.address ?? newest.branch_name ?? ''}`,
-          tag: `driver-trip-${newest.id}`,
-        });
-      } catch {
-        // La notificación del navegador es opcional.
-      }
-    }
+    void vibrateAlert('assignment');
+    void showLocalNotification(
+      'Nuevo traslado asignado',
+      `${newest.pet_name ?? 'Mascota'} · ${newest.address ?? newest.branch_name ?? ''}`
+    );
   }, [unacceptedTrips]);
 
   const requestNotificationPermission = async () => {
     unlockAlertAudio();
-    if (typeof Notification === 'undefined') return;
     try {
-      const permission = await Notification.requestPermission();
+      const permission = await requestDeviceNotificationPermission();
       setNotifPermission(permission);
+      if (permission === 'granted') {
+        await ensureNotificationChannel();
+      }
     } catch {
       // Sin permiso: el aviso dentro de la app sigue funcionando.
     }
   };
+
+  // Desbloquea el audio con la primera interacción del usuario (requisito de WebView/navegador).
+  useEffect(() => {
+    const unlock = () => unlockAlertAudio();
+    window.addEventListener('pointerdown', unlock, { once: true });
+    window.addEventListener('keydown', unlock, { once: true });
+    return () => {
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+    };
+  }, []);
 
   // Rastreo GPS del viaje activo (cliente y clínica lo ven en vivo)
   const trackableTrip = useMemo(
@@ -608,6 +688,7 @@ function DriverContent() {
       setSelectedId(trip.id);
       setAlertTripId(null);
       playSoftConfirmation();
+      void vibrateAlert('confirm');
       setSuccess('Traslado aceptado. Ya puedes iniciar el recorrido.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo aceptar el traslado.');
@@ -675,9 +756,7 @@ function DriverContent() {
     setProfileOpen(false);
   };
 
-  const handleProfilePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const applyProfilePhotoFile = (file: File) => {
     if (!file.type.startsWith('image/')) {
       setProfileError('Selecciona una imagen (JPG, PNG o WebP).');
       return;
@@ -686,6 +765,31 @@ function DriverContent() {
     setProfilePhotoFile(file);
     setProfilePhotoPreview(URL.createObjectURL(file));
     setProfileError(null);
+  };
+
+  const handleProfilePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    applyProfilePhotoFile(file);
+    e.target.value = '';
+  };
+
+  const handlePickPhoto = async () => {
+    if (profileSaving) return;
+    if (!isNativeApp()) {
+      photoInputRef.current?.click();
+      return;
+    }
+    const file = await pickNativePhoto();
+    if (file) applyProfilePhotoFile(file);
+  };
+
+  const handleExternalLink = (e: React.MouseEvent<HTMLAnchorElement>, url: string) => {
+    if (!isNativeApp()) return;
+    if (/^https?:/i.test(url)) {
+      e.preventDefault();
+      void openExternalUrl(url);
+    }
   };
 
   const handleSaveProfile = async () => {
@@ -836,9 +940,6 @@ function DriverContent() {
       : currentTrip && currentTrip.branch_lat != null && currentTrip.branch_lng != null
       ? { lat: currentTrip.branch_lat, lng: currentTrip.branch_lng }
       : null;
-  const navigationHref = targetPoint
-    ? `https://www.google.com/maps/dir/?api=1&destination=${targetPoint.lat},${targetPoint.lng}`
-    : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(targetAddress)}`;
   const whatsappPhone = (currentTrip?.owner_phone ?? '').replace(/\D/g, '');
   const activeQueue = acceptedTrips.filter((t) => t.id !== currentTrip?.id);
 
@@ -859,26 +960,51 @@ function DriverContent() {
           }}
         >
           <>
-            {route && route.points.length >= 2 && (
-              <Polyline
-                path={route.points}
-                options={{
-                  strokeColor: '#0f172a',
-                  strokeOpacity: 0.9,
-                  strokeWeight: 5,
-                }}
-              />
+            {route && route.points.length >= 2 && route.source === 'osrm' && (
+              <>
+                <Linea puntos={route.points} color="#2563EB" grosor={14} opacidad={0.2} zIndex={2} />
+                <Linea puntos={route.points} color="#2563EB" grosor={7} opacidad={1} zIndex={3} />
+              </>
+            )}
+            {route && route.points.length >= 2 && route.source !== 'osrm' && (
+              <Linea puntos={route.points} color="#2563EB" grosor={6} opacidad={0.8} punteada zIndex={3} />
             )}
             {displayTrip?.lat != null && displayTrip?.lng != null && (
-              <Marker position={{ lat: displayTrip.lat, lng: displayTrip.lng }} label="🏠" />
-            )}
-            {displayTrip?.branch_lat != null && displayTrip?.branch_lng != null && (
-              <Marker
-                position={{ lat: displayTrip.branch_lat, lng: displayTrip.branch_lng }}
-                label="🏥"
+              <MarcadorSvg
+                posicion={{ lat: displayTrip.lat, lng: displayTrip.lng }}
+                svg={svgPinDomicilio()}
+                ancho={34}
+                alto={44}
+                anclaX={17}
+                anclaY={44}
+                titulo="Domicilio del cliente"
+                zIndex={4}
               />
             )}
-            {myMarker && <Marker position={myMarker} label="🚗" />}
+            {displayTrip?.branch_lat != null && displayTrip?.branch_lng != null && (
+              <MarcadorSvg
+                posicion={{ lat: displayTrip.branch_lat, lng: displayTrip.branch_lng }}
+                svg={svgPinClinica()}
+                ancho={34}
+                alto={44}
+                anclaX={17}
+                anclaY={44}
+                titulo="Clínica veterinaria"
+                zIndex={4}
+              />
+            )}
+            {myMarker && (
+              <MarcadorSvg
+                posicion={{ lat: myMarker.lat, lng: myMarker.lng }}
+                svg={svgVehiculoRumbo(myPos?.heading ?? 0, '#0F172A')}
+                ancho={46}
+                alto={72}
+                anclaX={23}
+                anclaY={44}
+                titulo="Tú"
+                zIndex={6}
+              />
+            )}
           </>
         </MapaBase>
       </div>
@@ -1310,34 +1436,51 @@ function DriverContent() {
                 </div>
 
                 <div className="p-4 pt-3 border-t border-slate-100 bg-slate-50 flex flex-col gap-2.5">
-                  <div className="grid grid-cols-3 gap-2">
-                    {currentTrip.owner_phone && (
+                  <div className="grid grid-cols-4 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setNavOpen(true)}
+                      disabled={!targetPoint}
+                      className="col-span-2 rounded-2xl bg-slate-950 text-white py-2.5 flex flex-col items-center justify-center gap-1 text-[9px] font-black hover:bg-slate-800 disabled:opacity-40"
+                    >
+                      <Compass className="w-4 h-4" /> Navegar
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setChatOpen(true)}
+                      className="relative rounded-2xl bg-white border border-slate-200 py-2.5 flex flex-col items-center justify-center gap-1 text-[9px] font-black text-slate-700 hover:bg-slate-100"
+                    >
+                      <MessageCircle className="w-4 h-4" /> Mensaje
+                      {chatUnread > 0 && (
+                        <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] rounded-full bg-rose-500 text-white text-[9px] font-black flex items-center justify-center px-1 shadow">
+                          {chatUnread > 9 ? '9+' : chatUnread}
+                        </span>
+                      )}
+                    </button>
+                    {currentTrip.owner_phone ? (
                       <a
                         href={`tel:${currentTrip.owner_phone}`}
                         className="rounded-2xl bg-white border border-slate-200 py-2.5 flex flex-col items-center justify-center gap-1 text-[9px] font-black text-slate-700 hover:bg-slate-100"
                       >
                         <Phone className="w-4 h-4" /> Llamar
                       </a>
+                    ) : (
+                      <span className="rounded-2xl bg-slate-100 border border-slate-200 py-2.5 flex flex-col items-center justify-center gap-1 text-[9px] font-black text-slate-300">
+                        <Phone className="w-4 h-4" /> Llamar
+                      </span>
                     )}
-                    {whatsappPhone && (
-                      <a
-                        href={`https://wa.me/${whatsappPhone}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="rounded-2xl bg-white border border-slate-200 py-2.5 flex flex-col items-center justify-center gap-1 text-[9px] font-black text-emerald-700 hover:bg-emerald-50"
-                      >
-                        <MessageCircle className="w-4 h-4" /> WhatsApp
-                      </a>
-                    )}
+                  </div>
+                  {whatsappPhone && (
                     <a
-                      href={navigationHref}
+                      href={`https://wa.me/${whatsappPhone}`}
                       target="_blank"
                       rel="noreferrer"
-                      className="rounded-2xl bg-white border border-slate-200 py-2.5 flex flex-col items-center justify-center gap-1 text-[9px] font-black text-pawsBlue-700 hover:bg-pawsBlue-50"
+                      onClick={(e) => handleExternalLink(e, `https://wa.me/${whatsappPhone}`)}
+                      className="w-full rounded-2xl bg-emerald-50 border border-emerald-200 py-2.5 flex items-center justify-center gap-2 text-[10px] font-black text-emerald-700 hover:bg-emerald-100"
                     >
-                      <Navigation className="w-4 h-4" /> Navegar
+                      <MessageCircle className="w-4 h-4" /> Escribir por WhatsApp
                     </a>
-                  </div>
+                  )}
 
                   {nextStep ? (
                     <button
@@ -1500,6 +1643,44 @@ function DriverContent() {
         </div>
       )}
 
+      {/* Navegación paso a paso a pantalla completa (estilo Uber) */}
+      {navOpen && currentTrip && destination && (
+        <MapaNavegacion
+          posicionGps={myPos ? { lat: myPos.lat, lng: myPos.lng } : null}
+          rumboGps={myPos?.heading ?? null}
+          destino={destination}
+          tipoDestino={pickupPhase ? 'pickup' : 'dropoff'}
+          titulo={currentTrip.pet_name ?? 'Traslado'}
+          direccion={targetAddress}
+          onClose={() => setNavOpen(false)}
+          onLlegada={
+            nextStep
+              ? () => {
+                  setNavOpen(false);
+                  void handleAdvance(currentTrip);
+                }
+              : undefined
+          }
+          llegadaLabel={nextStep?.label ?? 'He llegado'}
+          onChat={() => setChatOpen(true)}
+          mensajesNoLeidos={chatUnread}
+          telefono={currentTrip.owner_phone}
+          whatsapp={currentTrip.owner_phone}
+          muted={navMuted}
+          onToggleMuted={() => setNavMuted((m) => !m)}
+        />
+      )}
+
+      {/* Chat en vivo con el cliente (sin salir de la app) */}
+      <ChatTraslado
+        open={chatOpen && !!currentTrip}
+        onClose={() => setChatOpen(false)}
+        appointmentId={currentTrip?.id ?? null}
+        currentUserId={profile?.id ?? null}
+        titulo={currentTrip?.pet_name ? `Mensajes · ${currentTrip.pet_name}` : 'Mensajes del traslado'}
+        subtitulo={currentTrip?.owner_name ? `Cliente: ${currentTrip.owner_name}` : 'Chat directo con el cliente'}
+      />
+
       {/* Modal: foto y datos del chofer */}
       {profileOpen && (
         <div className="fixed inset-0 z-[110] bg-slate-950/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
@@ -1553,17 +1734,23 @@ function DriverContent() {
                     Se mostrará al cliente y a la clínica durante el traslado. Se recorta en
                     cuadrado automáticamente.
                   </p>
-                  <label className="mt-2 inline-flex items-center gap-1.5 rounded-xl bg-slate-950 text-white px-3 py-2 text-[10px] font-black uppercase cursor-pointer hover:bg-slate-800 transition">
+                  <button
+                    type="button"
+                    onClick={() => void handlePickPhoto()}
+                    disabled={profileSaving}
+                    className="mt-2 inline-flex items-center gap-1.5 rounded-xl bg-slate-950 text-white px-3 py-2 text-[10px] font-black uppercase cursor-pointer hover:bg-slate-800 transition disabled:opacity-50"
+                  >
                     <Camera className="w-3.5 h-3.5" />
                     {profilePhotoPreview || profile.avatar_url ? 'Cambiar foto' : 'Subir foto'}
-                    <input
-                      type="file"
-                      accept="image/jpeg,image/png,image/webp"
-                      className="hidden"
-                      onChange={handleProfilePhotoChange}
-                      disabled={profileSaving}
-                    />
-                  </label>
+                  </button>
+                  <input
+                    ref={photoInputRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    className="hidden"
+                    onChange={handleProfilePhotoChange}
+                    disabled={profileSaving}
+                  />
                 </div>
               </div>
 

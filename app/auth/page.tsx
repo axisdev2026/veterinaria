@@ -9,6 +9,7 @@ import { Button3D } from '@/components/ui/Button3D';
 import { Input3D } from '@/components/ui/Input3D';
 import { Badge3D } from '@/components/ui/Badge3D';
 import { createClient } from '@/lib/supabase/client';
+import { isNativeApp, NATIVE_AUTH_REDIRECT } from '@/lib/native/platform';
 import {
   resolvePostAuthPath,
   safeNextPath,
@@ -137,6 +138,27 @@ export default function AuthPage() {
     setErrorMsg('');
     setInfoMsg('');
     try {
+      // En la app nativa Google bloquea el OAuth dentro del WebView: se abre
+      // una pestaña del sistema (Custom Tab) y Supabase regresa por el deep
+      // link com.vet3d.driver://auth/callback, que NativeBridge intercambia.
+      if (isNativeApp()) {
+        const { data, error } = await supabase.auth.signInWithOAuth({
+          provider,
+          options: { redirectTo: NATIVE_AUTH_REDIRECT, skipBrowserRedirect: true },
+        });
+        if (error) {
+          setErrorMsg(translateAuthError(error.message));
+          return;
+        }
+        if (!data?.url) {
+          setErrorMsg('No se pudo iniciar el flujo de Google. Intenta de nuevo.');
+          return;
+        }
+        const { Browser } = await import('@capacitor/browser');
+        await Browser.open({ url: data.url, windowName: '_system' });
+        return;
+      }
+
       const next = getNextPath();
       // Guardamos el destino en una cookie para mantener la Redirect URL exacta
       // (/auth/callback) y que Supabase la permita sin comodines.

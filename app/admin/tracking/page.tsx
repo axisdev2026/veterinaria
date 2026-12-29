@@ -3,8 +3,8 @@
 import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { GoogleMapsProvider } from '@/lib/GoogleMapsContext';
-import { Marker, Polyline } from '@react-google-maps/api';
-import MapaBase from '@/components/mapa/MapaBase';
+import MapaSeguimiento from '@/components/tracking/MapaSeguimiento';
+import { distanciaMetros, rumboEntre } from '@/lib/operations/tracking';
 import { PetImage } from '@/components/ui/PetImage';
 import * as api from '@/lib/operations/api';
 import { useOperations } from '@/lib/operations/OperationsContext';
@@ -34,6 +34,7 @@ import {
   Wifi,
   WifiOff,
   Radio,
+  LocateFixed,
 } from 'lucide-react';
 
 function TrackingContent() {
@@ -42,8 +43,9 @@ function TrackingContent() {
   const [selectedId, setSelectedId] = useState<string | null>(searchParams.get('appointmentId'));
   const [route, setRoute] = useState<DrivingRoute | null>(null);
   const [routeLoading, setRouteLoading] = useState(false);
-
-  const mapRef = useRef<google.maps.Map | null>(null);
+  const [rumbo, setRumbo] = useState(0);
+  const [seguirKey, setSeguirKey] = useState(0);
+  const prevDriverRef = useRef<RoutePoint | null>(null);
   const routeMetaRef = useRef<{ key: string; origin: RoutePoint | null; at: number }>({
     key: '',
     origin: null,
@@ -164,53 +166,24 @@ function TrackingContent() {
     routeDestination?.lng,
   ]);
 
-  // Auto-focus: encuadrar ruta y marcadores del chofer seleccionado.
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map || !window.google?.maps) return;
-    const pts: RoutePoint[] = [];
-    if (route) pts.push(...route.points);
-    if (selected?.driver_lat != null && selected?.driver_lng != null) {
-      pts.push({ lat: selected.driver_lat, lng: selected.driver_lng });
-    }
-    if (selected?.lat != null && selected?.lng != null) {
-      pts.push({ lat: selected.lat, lng: selected.lng });
-    }
-    if (selected?.branch_lat != null && selected?.branch_lng != null) {
-      pts.push({ lat: selected.branch_lat, lng: selected.branch_lng });
-    }
-    if (pts.length === 0) return;
-    if (pts.length === 1) {
-      map.panTo(pts[0]);
-      return;
-    }
-    const bounds = new window.google.maps.LatLngBounds();
-    pts.forEach((p) => bounds.extend(p));
-    map.fitBounds(bounds, { top: 70, right: 48, bottom: 140, left: 48 });
-  }, [
-    selected?.id,
-    selected?.driver_lat,
-    selected?.driver_lng,
-    selected?.lat,
-    selected?.lng,
-    selected?.branch_lat,
-    selected?.branch_lng,
-    route,
-  ]);
-
-  const center = useMemo(() => {
-    if (selected?.driver_lat != null && selected?.driver_lng != null) {
-      return { lat: selected.driver_lat, lng: selected.driver_lng };
-    }
-    if (selected?.lat != null && selected?.lng != null) return { lat: selected.lat, lng: selected.lng };
-    if (selected?.branch_lat != null && selected?.branch_lng != null) {
-      return { lat: selected.branch_lat, lng: selected.branch_lng };
-    }
-    return { lat: 19.3824, lng: -99.1762 };
-  }, [selected]);
-
   const selectedGpsStale =
     selected?.driver_lat != null && isGpsStale(selected?.tracking_updated_at);
+
+  // Rumbo del vehículo entre lecturas GPS consecutivas.
+  useEffect(() => {
+    if (selected?.driver_lat == null || selected?.driver_lng == null) return;
+    const p = { lat: selected.driver_lat, lng: selected.driver_lng };
+    const prev = prevDriverRef.current;
+    prevDriverRef.current = p;
+    if (!prev || distanciaMetros(prev, p) < 3) return;
+    setRumbo(Math.round(rumboEntre(prev, p) / 15) * 15 % 360);
+  }, [selected?.driver_lat, selected?.driver_lng]);
+
+  useEffect(() => {
+    prevDriverRef.current = null;
+    setRumbo(0);
+    setSeguirKey(0);
+  }, [selected?.id]);
 
   return (
     <div className="flex flex-col lg:flex-row h-screen min-h-[650px] bg-white">
@@ -395,51 +368,47 @@ function TrackingContent() {
 
       {/* Map */}
       <div className="flex-1 relative min-h-[350px]">
-        <MapaBase
-          centro={center}
-          zoom={13}
-          style={{ height: '100%', minHeight: '350px', borderRadius: 0 }}
+        <MapaSeguimiento
+          domicilio={
+            selected?.lat != null && selected?.lng != null
+              ? { lat: selected.lat, lng: selected.lng }
+              : null
+          }
+          clinica={
+            selected?.branch_lat != null && selected?.branch_lng != null
+              ? { lat: selected.branch_lat, lng: selected.branch_lng }
+              : null
+          }
+          destino={routeDestination}
+          ruta={route}
+          posicion={
+            selected?.driver_lat != null && selected?.driver_lng != null
+              ? { lat: selected.driver_lat, lng: selected.driver_lng }
+              : null
+          }
+          rumbo={rumbo}
+          senalPerdida={selectedGpsStale}
+          etaTexto={route && !selectedGpsStale ? formatRouteEta(route) : null}
+          vistaClave={`${selected?.id ?? 'none'}:${routeDestination?.kind ?? 'none'}`}
+          seguirKey={seguirKey}
           className="rounded-none"
-          onLoad={(map) => {
-            mapRef.current = map;
-          }}
-          onUnmount={() => {
-            mapRef.current = null;
-          }}
-        >
-          <>
-            {route && route.points.length >= 2 && (
-              <Polyline
-                path={route.points}
-                options={{
-                  strokeColor: '#0284c7',
-                  strokeOpacity: 0.9,
-                  strokeWeight: 5,
-                }}
-              />
-            )}
-            {trackable.map((a) =>
-              a.driver_lat && a.driver_lng ? (
-                <Marker
-                  key={`driver-${a.id}`}
-                  position={{ lat: a.driver_lat, lng: a.driver_lng }}
-                  label="🚗"
-                  onClick={() => setSelectedId(a.id)}
-                />
-              ) : null
-            )}
-            {selected?.lat && selected?.lng && (
-              <Marker position={{ lat: selected.lat, lng: selected.lng }} label="🏠" />
-            )}
-            {selected?.branch_lat && selected?.branch_lng && (
-              <Marker position={{ lat: selected.branch_lat, lng: selected.branch_lng }} label="🏥" />
-            )}
-          </>
-        </MapaBase>
+          opciones={{ zoomControl: false }}
+        />
+
+        {selected?.driver_lat != null && selected?.driver_lng != null && (
+          <button
+            type="button"
+            onClick={() => setSeguirKey((k) => k + 1)}
+            className="absolute right-4 bottom-4 md:bottom-auto md:top-4 w-10 h-10 rounded-2xl bg-white text-slate-800 shadow-xl border border-slate-200 flex items-center justify-center"
+            title="Centrar en el chofer"
+          >
+            <LocateFixed className="w-5 h-5" />
+          </button>
+        )}
 
         {/* Indicadores en vivo sobre el mapa */}
         {selected && (
-          <div className="absolute top-4 left-4 flex flex-col gap-1.5 items-start">
+          <div className="absolute top-4 left-4 flex flex-col gap-1.5 items-start pointer-events-none">
             {selected.driver_lat != null ? (
               <span
                 className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[9px] font-black uppercase tracking-wide shadow-lg border backdrop-blur ${

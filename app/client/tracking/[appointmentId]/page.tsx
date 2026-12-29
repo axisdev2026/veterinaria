@@ -4,8 +4,10 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { GoogleMapsProvider } from '@/lib/GoogleMapsContext';
-import { Marker, Polyline } from '@react-google-maps/api';
-import MapaBase from '@/components/mapa/MapaBase';
+import { createClient } from '@/lib/supabase/client';
+import MapaSeguimiento from '@/components/tracking/MapaSeguimiento';
+import ChatTraslado from '@/components/chat/ChatTraslado';
+import { distanciaMetros, rumboEntre } from '@/lib/operations/tracking';
 import { PetImage } from '@/components/ui/PetImage';
 import { Button3D } from '@/components/ui/Button3D';
 import { useOperations } from '@/lib/operations/OperationsContext';
@@ -45,6 +47,8 @@ import {
   Wifi,
   WifiOff,
   X,
+  LocateFixed,
+  MessageCircle,
 } from 'lucide-react';
 
 const STATUS_FLOW: AppointmentStatus[] = [
@@ -74,8 +78,12 @@ function TrackingContent() {
   const [rescheduleSaving, setRescheduleSaving] = useState(false);
   const [liveRoute, setLiveRoute] = useState<DrivingRoute | null>(null);
   const [routeLoading, setRouteLoading] = useState(false);
-
-  const mapRef = useRef<google.maps.Map | null>(null);
+  const [rumbo, setRumbo] = useState(0);
+  const [seguirKey, setSeguirKey] = useState(0);
+  const [chatOpen, setChatOpen] = useState(false);
+  const [chatUnread, setChatUnread] = useState(0);
+  const chatOpenRef = useRef(false);
+  const prevDriverRef = useRef<RoutePoint | null>(null);
   const routeMetaRef = useRef<{ key: string; origin: RoutePoint | null; at: number }>({
     key: '',
     origin: null,
@@ -176,18 +184,67 @@ function TrackingContent() {
     routeDestination?.lng,
   ]);
 
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map || !liveRoute || liveRoute.points.length < 2 || !window.google?.maps) return;
-    const bounds = new window.google.maps.LatLngBounds();
-    liveRoute.points.forEach((p) => bounds.extend(p));
-    map.fitBounds(bounds, { top: 56, right: 28, bottom: 76, left: 28 });
-  }, [liveRoute]);
-
   const headingToClinic =
     appointment?.status === 'picked_up' || appointment?.status === 'arrived_at_clinic';
   const hasLiveDriver = appointment?.driver_lat != null && appointment?.driver_lng != null;
   const gpsStale = hasLiveDriver && isGpsStale(appointment?.tracking_updated_at);
+
+  // Rumbo del vehículo entre lecturas GPS consecutivas (para girar el auto).
+  useEffect(() => {
+    if (appointment?.driver_lat == null || appointment?.driver_lng == null) return;
+    const p = { lat: appointment.driver_lat, lng: appointment.driver_lng };
+    const prev = prevDriverRef.current;
+    prevDriverRef.current = p;
+    if (!prev || distanciaMetros(prev, p) < 3) return;
+    setRumbo(Math.round(rumboEntre(prev, p) / 15) * 15 % 360);
+  }, [appointment?.driver_lat, appointment?.driver_lng]);
+
+  useEffect(() => {
+    prevDriverRef.current = null;
+    setRumbo(0);
+    setSeguirKey(0);
+  }, [appointmentId]);
+
+  const tieneChofer =
+    appointment?.assigned_driver_id != null &&
+    ['driver_assigned', 'in_transit', 'arrived_at_home', 'picked_up', 'arrived_at_clinic'].includes(
+      appointment.status
+    );
+
+  useEffect(() => {
+    chatOpenRef.current = chatOpen;
+    if (chatOpen) setChatUnread(0);
+  }, [chatOpen]);
+
+  useEffect(() => {
+    setChatUnread(0);
+  }, [appointmentId]);
+
+  // Aviso de nuevos mensajes del chofer en el traslado.
+  useEffect(() => {
+    if (!tieneChofer || !appointment?.id || !profile?.id) return undefined;
+    const supabase = createClient();
+    const canal = supabase
+      .channel(`client-chat-${appointment.id}`)
+      .on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'appointment_messages',
+          filter: `appointment_id=eq.${appointment.id}`,
+        },
+        (payload) => {
+          const msg = payload.new as api.AppointmentMessage;
+          if (!msg?.id || msg.sender_id === profile.id) return;
+          if (!chatOpenRef.current) setChatUnread((n) => n + 1);
+        }
+      )
+      .subscribe();
+    return () => {
+      void supabase.removeChannel(canal);
+    };
+  }, [tieneChofer, appointment?.id, profile?.id]);
 
   const center = useMemo(() => {
     if (!appointment) return { lat: 19.3824, lng: -99.1762 };
@@ -363,42 +420,33 @@ function TrackingContent() {
       </div>
 
       {/* Map */}
-      <div className="relative h-[320px] w-full bg-slate-100">
-        <MapaBase
-          centro={center}
-          zoom={14}
+      <div className="relative h-[330px] w-full bg-slate-100">
+        <MapaSeguimiento
+          domicilio={
+            appointment.lat != null && appointment.lng != null
+              ? { lat: appointment.lat, lng: appointment.lng }
+              : null
+          }
+          clinica={
+            appointment.branch_lat != null && appointment.branch_lng != null
+              ? { lat: appointment.branch_lat, lng: appointment.branch_lng }
+              : null
+          }
+          destino={routeDestination}
+          ruta={liveRoute}
+          posicion={
+            hasLiveDriver
+              ? { lat: appointment.driver_lat as number, lng: appointment.driver_lng as number }
+              : null
+          }
+          rumbo={rumbo}
+          senalPerdida={gpsStale}
+          etaTexto={liveRoute && !gpsStale ? formatRouteEta(liveRoute) : null}
+          vistaClave={`${appointment.id}:${routeDestination?.kind ?? 'none'}`}
+          seguirKey={seguirKey}
           className="rounded-none"
-          style={{ height: '320px', minHeight: '320px', borderRadius: 0 }}
-          onLoad={(map) => {
-            mapRef.current = map;
-          }}
-          onUnmount={() => {
-            mapRef.current = null;
-          }}
-        >
-          <>
-            {liveRoute && liveRoute.points.length >= 2 && (
-              <Polyline
-                path={liveRoute.points}
-                options={{
-                  strokeColor: '#0284c7',
-                  strokeOpacity: 0.9,
-                  strokeWeight: 5,
-                }}
-              />
-            )}
-            {appointment.lat && appointment.lng && (
-              <Marker position={{ lat: appointment.lat, lng: appointment.lng }} label="🏠" />
-            )}
-            {appointment.branch_lat && appointment.branch_lng && (
-              <Marker position={{ lat: appointment.branch_lat, lng: appointment.branch_lng }} label="🏥" />
-            )}
-            {appointment.driver_lat && appointment.driver_lng && (
-              <Marker position={{ lat: appointment.driver_lat, lng: appointment.driver_lng }} label="🚗" />
-            )}
-          </>
-        </MapaBase>
-        <div className="absolute top-3 left-3 flex flex-col gap-1.5 items-start">
+        />
+        <div className="absolute top-3 left-3 flex flex-col gap-1.5 items-start pointer-events-none">
           {hasLiveDriver ? (
             <span
               className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[9px] font-black uppercase tracking-wide shadow-lg border backdrop-blur ${
@@ -408,7 +456,7 @@ function TrackingContent() {
               }`}
             >
               {gpsStale ? <WifiOff className="w-3 h-3" /> : <Wifi className="w-3 h-3 animate-pulse" />}
-              {gpsStale ? gpsAgeLabel(appointment.tracking_updated_at) : 'Chofer en vivo'}
+              {gpsStale ? `Señal perdida · ${gpsAgeLabel(appointment.tracking_updated_at)}` : 'Chofer en vivo'}
             </span>
           ) : appointment.assigned_driver_id ? (
             <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[9px] font-black uppercase tracking-wide shadow-lg border backdrop-blur bg-slate-50/95 text-slate-600 border-slate-200">
@@ -421,8 +469,23 @@ function TrackingContent() {
               {formatRouteEta(liveRoute)} · {formatRouteDistance(liveRoute.distanceKm)}
             </span>
           )}
+          {routeLoading && !liveRoute && (
+            <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[9px] font-black uppercase tracking-wide shadow-lg border backdrop-blur bg-white/95 text-slate-600 border-slate-200">
+              <Loader2 className="w-3 h-3 animate-spin" /> Calculando ruta...
+            </span>
+          )}
         </div>
-        <div className="absolute bottom-3 left-3 right-3 bg-white/95 backdrop-blur rounded-2xl p-3 shadow-lg flex items-center gap-3">
+        {hasLiveDriver && (
+          <button
+            type="button"
+            onClick={() => setSeguirKey((k) => k + 1)}
+            className="absolute right-3 bottom-16 w-10 h-10 rounded-2xl bg-white text-slate-800 shadow-xl border border-slate-200 flex items-center justify-center"
+            title="Centrar en el chofer"
+          >
+            <LocateFixed className="w-5 h-5" />
+          </button>
+        )}
+        <div className="absolute bottom-3 left-3 right-3 bg-white/95 backdrop-blur rounded-2xl p-3 shadow-lg flex items-center gap-3 pointer-events-none">
           <span className={`text-[10px] font-black uppercase px-2.5 py-1 rounded-full border ${APPOINTMENT_STATUS_COLORS[appointment.status]}`}>
             {APPOINTMENT_STATUS_LABELS[appointment.status]}
           </span>
@@ -585,6 +648,21 @@ function TrackingContent() {
         </div>
 
         {/* Actions */}
+        {tieneChofer && (
+          <button
+            type="button"
+            onClick={() => setChatOpen(true)}
+            className="relative w-full rounded-3xl bg-slate-950 text-white py-3.5 px-4 flex items-center justify-center gap-2 text-xs font-black hover:bg-slate-800 shadow-lg"
+          >
+            <MessageCircle className="w-4 h-4" /> Mensaje al chofer
+            {chatUnread > 0 && (
+              <span className="absolute -top-1.5 -right-1.5 min-w-[20px] h-[20px] rounded-full bg-rose-500 text-white text-[10px] font-black flex items-center justify-center px-1 shadow">
+                {chatUnread > 9 ? '9+' : chatUnread}
+              </span>
+            )}
+          </button>
+        )}
+
         {canSwitchModality && (
           <div className="flex gap-2">
             {appointment.location_type === 'home_visit' ? (
@@ -731,6 +809,15 @@ function TrackingContent() {
           </div>
         )}
       </div>
+
+      <ChatTraslado
+        open={chatOpen && tieneChofer}
+        onClose={() => setChatOpen(false)}
+        appointmentId={appointmentId}
+        currentUserId={profile?.id ?? null}
+        titulo={appointment.driver_name ? `Mensajes · ${appointment.driver_name}` : 'Mensajes del traslado'}
+        subtitulo={appointment.pet_name ? `Traslado de ${appointment.pet_name}` : 'Chat directo con el chofer'}
+      />
     </div>
   );
 }
