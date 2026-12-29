@@ -76,6 +76,7 @@ export interface FeedAppointment {
   branch_lng: number | null;
   assigned_staff_id: string | null;
   assigned_driver_id: string | null;
+  driver_accepted_at: string | null;
   location_type: AppointmentLocationType;
   address: string | null;
   lat: number | null;
@@ -119,6 +120,8 @@ export interface FeedAppointment {
   driver_plate: string | null;
   driver_lat: number | null;
   driver_lng: number | null;
+  driver_heading: number | null;
+  driver_speed: number | null;
   tracking_updated_at: string | null;
   services: AppointmentServiceItem[];
   service_summary: string | null;
@@ -269,6 +272,22 @@ export interface StaffMember {
   phone: string | null;
   vehicle_model: string | null;
   license_plate: string | null;
+  is_online?: boolean | null;
+  driver_lat?: number | null;
+  driver_lng?: number | null;
+  driver_status_updated_at?: string | null;
+  active_trip_count?: number | null;
+}
+
+export interface DriverStatus {
+  driver_id: string;
+  is_online: boolean;
+  current_lat: number | null;
+  current_lng: number | null;
+  heading: number | null;
+  speed: number | null;
+  accuracy: number | null;
+  updated_at: string;
 }
 
 // ---------- RRHH / Nómina ----------

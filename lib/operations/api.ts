@@ -7,6 +7,7 @@ import type {
   ConsultationRecord,
   CreateAppointmentInput,
   DewormingRecord,
+  DriverStatus,
   FeedAppointment,
   NotificationItem,
   NotificationsCenter,
@@ -760,12 +761,88 @@ export async function assignAppointmentStaff(appointmentId: string, staffId: str
 export async function updateDriverTracking(
   appointmentId: string,
   lat: number,
-  lng: number
+  lng: number,
+  metrics?: {
+    heading?: number | null;
+    speed?: number | null;
+    accuracy?: number | null;
+  }
 ): Promise<void> {
   const { error } = await supabase().rpc('driver_update_tracking', {
     p_appointment_id: appointmentId,
     p_lat: lat,
     p_lng: lng,
+    p_heading: metrics?.heading ?? null,
+    p_speed: metrics?.speed ?? null,
+    p_accuracy: metrics?.accuracy ?? null,
+  });
+  if (error) throw new Error(error.message);
+}
+
+export async function updateMyDriverProfile(patch: {
+  full_name?: string;
+  phone?: string | null;
+  avatar_url?: string | null;
+  vehicle_model?: string | null;
+  license_plate?: string | null;
+}): Promise<void> {
+  const client = supabase();
+  const {
+    data: { user },
+  } = await client.auth.getUser();
+  if (!user) throw new Error('Debes iniciar sesión.');
+  const { error } = await client.from('profiles').update(patch).eq('id', user.id);
+  if (error) throw new Error(error.message);
+}
+
+export async function fetchMyDriverStatus(): Promise<DriverStatus | null> {
+  const client = supabase();
+  const {
+    data: { user },
+  } = await client.auth.getUser();
+  if (!user) return null;
+  const { data, error } = await client
+    .from('driver_status')
+    .select('driver_id, is_online, current_lat, current_lng, heading, speed, accuracy, updated_at')
+    .eq('driver_id', user.id)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  return (data as DriverStatus | null) ?? null;
+}
+
+export async function setDriverStatus(input: {
+  isOnline: boolean;
+  lat?: number | null;
+  lng?: number | null;
+  heading?: number | null;
+  speed?: number | null;
+  accuracy?: number | null;
+}): Promise<void> {
+  const { error } = await supabase().rpc('set_driver_status', {
+    p_is_online: input.isOnline,
+    p_lat: input.lat ?? null,
+    p_lng: input.lng ?? null,
+    p_heading: input.heading ?? null,
+    p_speed: input.speed ?? null,
+    p_accuracy: input.accuracy ?? null,
+  });
+  if (error) throw new Error(error.message);
+}
+
+export async function acceptAppointmentDriver(appointmentId: string): Promise<void> {
+  const { error } = await supabase().rpc('driver_accept_appointment', {
+    p_appointment_id: appointmentId,
+  });
+  if (error) throw new Error(error.message);
+}
+
+export async function rejectAppointmentDriver(
+  appointmentId: string,
+  reason?: string | null
+): Promise<void> {
+  const { error } = await supabase().rpc('driver_reject_appointment', {
+    p_appointment_id: appointmentId,
+    p_reason: reason ?? null,
   });
   if (error) throw new Error(error.message);
 }

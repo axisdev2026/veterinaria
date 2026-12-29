@@ -37,7 +37,29 @@ interface OperationsContextValue {
   assignDriver: (id: string, driverId: string) => Promise<void>;
   assignStaff: (id: string, staffId: string) => Promise<void>;
   changeModality: (id: string, target: AppointmentLocationType, distanceKm?: number | null) => Promise<void>;
-  sendTracking: (id: string, lat: number, lng: number) => Promise<void>;
+  acceptDriverAssignment: (id: string) => Promise<void>;
+  rejectDriverAssignment: (id: string, reason?: string | null) => Promise<void>;
+  setDriverAvailability: (input: {
+    isOnline: boolean;
+    lat?: number | null;
+    lng?: number | null;
+    heading?: number | null;
+    speed?: number | null;
+    accuracy?: number | null;
+  }) => Promise<void>;
+  updateDriverProfile: (patch: {
+    full_name?: string;
+    phone?: string | null;
+    avatar_url?: string | null;
+    vehicle_model?: string | null;
+    license_plate?: string | null;
+  }) => Promise<void>;
+  sendTracking: (
+    id: string,
+    lat: number,
+    lng: number,
+    metrics?: { heading?: number | null; speed?: number | null; accuracy?: number | null }
+  ) => Promise<void>;
   reschedule: (id: string, scheduledDate: string, startTime: string) => Promise<void>;
   markNotificationRead: (id: string) => Promise<void>;
   markAllNotificationsRead: () => Promise<void>;
@@ -129,10 +151,37 @@ export function OperationsProvider({ children }: { children: React.ReactNode }) 
     refreshFeed();
     refreshCatalog();
     refreshNotifications();
-    const interval = setInterval(() => {
+    const notificationsInterval = setInterval(() => {
       void refreshNotifications();
     }, 120000);
-    return () => clearInterval(interval);
+    // Respaldo de sincronización si el WebSocket de Realtime se cae o se suspende la pestaña.
+    const feedInterval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+      void refreshFeed();
+    }, 15000);
+    // Estado en línea del personal (se actualiza por Realtime; este es el respaldo).
+    const catalogInterval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+      void refreshCatalog();
+    }, 30000);
+    const onVisible = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        void refreshFeed();
+        void refreshCatalog();
+        void refreshNotifications();
+      }
+    };
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisible);
+    }
+    return () => {
+      clearInterval(notificationsInterval);
+      clearInterval(feedInterval);
+      clearInterval(catalogInterval);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisible);
+      }
+    };
   }, [profile, refreshFeed, refreshCatalog, refreshNotifications]);
 
   // Realtime: refresca el feed y los avisos cuando cambian citas, rastreo o expedientes.
@@ -166,6 +215,7 @@ export function OperationsProvider({ children }: { children: React.ReactNode }) 
       .channel(`ops-realtime-${profile.id}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'services_catalog' }, scheduleCatalog)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'branches' }, scheduleCatalog)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'driver_status' }, scheduleCatalog)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'appointments' }, scheduleBoth)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'tracking_sessions' }, scheduleRefresh)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'appointment_services' }, scheduleBoth)
@@ -230,12 +280,62 @@ export function OperationsProvider({ children }: { children: React.ReactNode }) 
     [refreshFeed, refreshNotifications]
   );
 
-  const sendTracking = useCallback(
-    async (id: string, lat: number, lng: number) => {
-      await api.updateDriverTracking(id, lat, lng);
+  const acceptDriverAssignment = useCallback(
+    async (id: string) => {
+      await api.acceptAppointmentDriver(id);
+      await Promise.all([refreshFeed(), refreshNotifications()]);
+    },
+    [refreshFeed, refreshNotifications]
+  );
+
+  const rejectDriverAssignment = useCallback(
+    async (id: string, reason?: string | null) => {
+      await api.rejectAppointmentDriver(id, reason ?? null);
+      await Promise.all([refreshFeed(), refreshNotifications()]);
+    },
+    [refreshFeed, refreshNotifications]
+  );
+
+  const setDriverAvailability = useCallback(
+    async (input: {
+      isOnline: boolean;
+      lat?: number | null;
+      lng?: number | null;
+      heading?: number | null;
+      speed?: number | null;
+      accuracy?: number | null;
+    }) => {
+      await api.setDriverStatus(input);
+    },
+    []
+  );
+
+  const updateDriverProfile = useCallback(
+    async (patch: {
+      full_name?: string;
+      phone?: string | null;
+      avatar_url?: string | null;
+      vehicle_model?: string | null;
+      license_plate?: string | null;
+    }) => {
+      await api.updateMyDriverProfile(patch);
+      const p = await api.fetchMyProfile();
+      if (p) setProfile(p);
       await refreshFeed();
     },
     [refreshFeed]
+  );
+
+  const sendTracking = useCallback(
+    async (
+      id: string,
+      lat: number,
+      lng: number,
+      metrics?: { heading?: number | null; speed?: number | null; accuracy?: number | null }
+    ) => {
+      await api.updateDriverTracking(id, lat, lng, metrics);
+    },
+    []
   );
 
   const reschedule = useCallback(
@@ -291,6 +391,10 @@ export function OperationsProvider({ children }: { children: React.ReactNode }) 
       assignDriver,
       assignStaff,
       changeModality,
+      acceptDriverAssignment,
+      rejectDriverAssignment,
+      setDriverAvailability,
+      updateDriverProfile,
       sendTracking,
       reschedule,
       markNotificationRead,
@@ -318,6 +422,10 @@ export function OperationsProvider({ children }: { children: React.ReactNode }) 
       assignDriver,
       assignStaff,
       changeModality,
+      acceptDriverAssignment,
+      rejectDriverAssignment,
+      setDriverAvailability,
+      updateDriverProfile,
       sendTracking,
       reschedule,
       markNotificationRead,

@@ -12,7 +12,8 @@ import {
   APPOINTMENT_STATUS_LABELS,
   ACTIVE_STATUSES,
 } from '@/lib/operations/types';
-import { Navigation, Loader2, MapPin, Clock, Dog, CalendarPlus } from 'lucide-react';
+import { Navigation, Loader2, MapPin, Clock, CalendarPlus } from 'lucide-react';
+import { gpsAgeLabel, isGpsStale } from '@/lib/operations/route';
 
 export default function ClientTrackingIndexPage() {
   const { feed, feedLoading } = useOperations();
@@ -78,9 +79,34 @@ export default function ClientTrackingIndexPage() {
                   </span>
                 </div>
                 {appt.driver_name && (
-                  <div className="bg-pawsBlue-50 rounded-2xl p-2.5 text-[10px] font-black text-pawsBlue-700 flex items-center justify-between">
-                    <span>Chofer: {appt.driver_name}</span>
-                    {appt.driver_lat && appt.driver_lng && <span>GPS activo</span>}
+                  <div className="bg-pawsBlue-50 rounded-2xl p-2.5 text-[10px] font-black text-pawsBlue-700 flex items-center justify-between gap-2">
+                    <span className="truncate">Chofer: {appt.driver_name}</span>
+                    <span
+                      className={`shrink-0 flex items-center gap-1 ${
+                        appt.driver_lat != null && appt.driver_lng != null
+                          ? isGpsStale(appt.tracking_updated_at)
+                            ? 'text-amber-600'
+                            : 'text-emerald-600'
+                          : 'text-slate-500'
+                      }`}
+                    >
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full ${
+                          appt.driver_lat != null && appt.driver_lng != null
+                            ? isGpsStale(appt.tracking_updated_at)
+                              ? 'bg-amber-500'
+                              : 'bg-emerald-500 animate-pulse'
+                            : 'bg-slate-300'
+                        }`}
+                      />
+                      {appt.driver_lat != null && appt.driver_lng != null
+                        ? isGpsStale(appt.tracking_updated_at)
+                          ? gpsAgeLabel(appt.tracking_updated_at)
+                          : 'En vivo'
+                        : appt.driver_accepted_at
+                        ? 'Conectando GPS...'
+                        : 'Esperando aceptación'}
+                    </span>
                   </div>
                 )}
               </Card3D>

@@ -1,16 +1,26 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { GoogleMapsProvider } from '@/lib/GoogleMapsContext';
-import { Marker } from '@react-google-maps/api';
+import { Marker, Polyline } from '@react-google-maps/api';
 import MapaBase from '@/components/mapa/MapaBase';
 import { PetImage } from '@/components/ui/PetImage';
 import { Button3D } from '@/components/ui/Button3D';
 import { useOperations } from '@/lib/operations/OperationsContext';
 import * as api from '@/lib/operations/api';
 import { drivingDistanceKm } from '@/lib/operations/homeVisit';
+import {
+  fetchDrivingRoute,
+  formatRouteDistance,
+  formatRouteEta,
+  gpsAgeLabel,
+  isGpsStale,
+  movedKm,
+  type DrivingRoute,
+  type RoutePoint,
+} from '@/lib/operations/route';
 import {
   APPOINTMENT_STATUS_COLORS,
   APPOINTMENT_STATUS_LABELS,
@@ -32,6 +42,8 @@ import {
   Building2,
   RefreshCw,
   CalendarClock,
+  Wifi,
+  WifiOff,
   X,
 } from 'lucide-react';
 
@@ -60,6 +72,16 @@ function TrackingContent() {
   const [rescheduleLoading, setRescheduleLoading] = useState(false);
   const [rescheduleError, setRescheduleError] = useState<string | null>(null);
   const [rescheduleSaving, setRescheduleSaving] = useState(false);
+  const [liveRoute, setLiveRoute] = useState<DrivingRoute | null>(null);
+  const [routeLoading, setRouteLoading] = useState(false);
+
+  const mapRef = useRef<google.maps.Map | null>(null);
+  const routeMetaRef = useRef<{ key: string; origin: RoutePoint | null; at: number }>({
+    key: '',
+    origin: null,
+    at: 0,
+  });
+  const routeRequestRef = useRef(0);
 
   const appointment = useMemo(
     () => feed.find((a) => a.id === appointmentId) ?? null,
@@ -70,9 +92,112 @@ function TrackingContent() {
     void refreshFeed();
   }, [refreshFeed]);
 
+  // Respaldo de sincronización: mientras el chofer esté en ruta refresca cada 6 s.
+  const appointmentStatus = appointment?.status;
+  useEffect(() => {
+    if (
+      !appointmentId ||
+      !appointmentStatus ||
+      !['driver_assigned', 'in_transit', 'arrived_at_home', 'picked_up', 'arrived_at_clinic'].includes(
+        appointmentStatus
+      )
+    ) {
+      return;
+    }
+    const interval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+      void refreshFeed();
+    }, 6000);
+    return () => clearInterval(interval);
+  }, [appointmentId, appointmentStatus, refreshFeed]);
+
+  const routeDestination = useMemo<{
+    lat: number;
+    lng: number;
+    kind: 'pickup' | 'dropoff';
+  } | null>(() => {
+    if (!appointment) return null;
+    if (!['driver_assigned', 'in_transit', 'arrived_at_home', 'picked_up'].includes(appointment.status)) {
+      return null;
+    }
+    if (appointment.status === 'picked_up') {
+      if (appointment.branch_lat != null && appointment.branch_lng != null) {
+        return { lat: appointment.branch_lat, lng: appointment.branch_lng, kind: 'dropoff' };
+      }
+      return null;
+    }
+    if (appointment.lat != null && appointment.lng != null) {
+      return { lat: appointment.lat, lng: appointment.lng, kind: 'pickup' };
+    }
+    return null;
+  }, [appointment]);
+
+  // Ruta real del chofer hacia el domicilio o la clínica (OSRM) + ETA en vivo.
+  useEffect(() => {
+    if (
+      !appointment ||
+      !routeDestination ||
+      appointment.driver_lat == null ||
+      appointment.driver_lng == null
+    ) {
+      routeRequestRef.current += 1;
+      routeMetaRef.current = { key: '', origin: null, at: 0 };
+      setLiveRoute(null);
+      setRouteLoading(false);
+      return;
+    }
+    const origin: RoutePoint = { lat: appointment.driver_lat, lng: appointment.driver_lng };
+    const key = `${appointment.id}:${routeDestination.kind}:${routeDestination.lat.toFixed(
+      5
+    )},${routeDestination.lng.toFixed(5)}`;
+    const now = Date.now();
+    const meta = routeMetaRef.current;
+    const moved = meta.origin ? movedKm(meta.origin, origin) : Infinity;
+    if (meta.key === key && now - meta.at < 12000 && moved < 0.12) return;
+    routeMetaRef.current = { key, origin, at: now };
+    const requestId = ++routeRequestRef.current;
+    setRouteLoading(true);
+    void fetchDrivingRoute(origin, routeDestination)
+      .then((result) => {
+        if (requestId !== routeRequestRef.current) return;
+        if (result) setLiveRoute(result);
+        setRouteLoading(false);
+      })
+      .catch(() => {
+        if (requestId === routeRequestRef.current) setRouteLoading(false);
+      });
+  }, [
+    appointment?.id,
+    appointment?.status,
+    appointment?.driver_lat,
+    appointment?.driver_lng,
+    routeDestination?.kind,
+    routeDestination?.lat,
+    routeDestination?.lng,
+  ]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !liveRoute || liveRoute.points.length < 2 || !window.google?.maps) return;
+    const bounds = new window.google.maps.LatLngBounds();
+    liveRoute.points.forEach((p) => bounds.extend(p));
+    map.fitBounds(bounds, { top: 56, right: 28, bottom: 76, left: 28 });
+  }, [liveRoute]);
+
+  const headingToClinic =
+    appointment?.status === 'picked_up' || appointment?.status === 'arrived_at_clinic';
+  const hasLiveDriver = appointment?.driver_lat != null && appointment?.driver_lng != null;
+  const gpsStale = hasLiveDriver && isGpsStale(appointment?.tracking_updated_at);
+
   const center = useMemo(() => {
     if (!appointment) return { lat: 19.3824, lng: -99.1762 };
     if (appointment.driver_lat && appointment.driver_lng) {
+      if (routeDestination) {
+        return {
+          lat: (appointment.driver_lat + routeDestination.lat) / 2,
+          lng: (appointment.driver_lng + routeDestination.lng) / 2,
+        };
+      }
       return { lat: appointment.driver_lat, lng: appointment.driver_lng };
     }
     if (appointment.location_type === 'home_visit' && appointment.lat && appointment.lng) {
@@ -82,7 +207,7 @@ function TrackingContent() {
       return { lat: appointment.branch_lat, lng: appointment.branch_lng };
     }
     return { lat: 19.3824, lng: -99.1762 };
-  }, [appointment]);
+  }, [appointment, routeDestination]);
 
   useEffect(() => {
     if (!showReschedule || !appointment || !appointment.branch_id || !rescheduleDate) {
@@ -238,9 +363,30 @@ function TrackingContent() {
       </div>
 
       {/* Map */}
-      <div className="relative h-[280px] w-full bg-slate-100">
-        <MapaBase centro={center} zoom={14} className="rounded-none" style={{ height: '280px', minHeight: '280px', borderRadius: 0 }}>
+      <div className="relative h-[320px] w-full bg-slate-100">
+        <MapaBase
+          centro={center}
+          zoom={14}
+          className="rounded-none"
+          style={{ height: '320px', minHeight: '320px', borderRadius: 0 }}
+          onLoad={(map) => {
+            mapRef.current = map;
+          }}
+          onUnmount={() => {
+            mapRef.current = null;
+          }}
+        >
           <>
+            {liveRoute && liveRoute.points.length >= 2 && (
+              <Polyline
+                path={liveRoute.points}
+                options={{
+                  strokeColor: '#0284c7',
+                  strokeOpacity: 0.9,
+                  strokeWeight: 5,
+                }}
+              />
+            )}
             {appointment.lat && appointment.lng && (
               <Marker position={{ lat: appointment.lat, lng: appointment.lng }} label="🏠" />
             )}
@@ -252,6 +398,30 @@ function TrackingContent() {
             )}
           </>
         </MapaBase>
+        <div className="absolute top-3 left-3 flex flex-col gap-1.5 items-start">
+          {hasLiveDriver ? (
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[9px] font-black uppercase tracking-wide shadow-lg border backdrop-blur ${
+                gpsStale
+                  ? 'bg-amber-50/95 text-amber-800 border-amber-200'
+                  : 'bg-emerald-50/95 text-emerald-800 border-emerald-200'
+              }`}
+            >
+              {gpsStale ? <WifiOff className="w-3 h-3" /> : <Wifi className="w-3 h-3 animate-pulse" />}
+              {gpsStale ? gpsAgeLabel(appointment.tracking_updated_at) : 'Chofer en vivo'}
+            </span>
+          ) : appointment.assigned_driver_id ? (
+            <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[9px] font-black uppercase tracking-wide shadow-lg border backdrop-blur bg-slate-50/95 text-slate-600 border-slate-200">
+              <WifiOff className="w-3 h-3" /> Esperando señal GPS
+            </span>
+          ) : null}
+          {liveRoute && (
+            <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[9px] font-black uppercase tracking-wide shadow-lg border backdrop-blur bg-slate-950/90 text-white border-white/10">
+              <Navigation className="w-3 h-3 text-cyan-300" />
+              {formatRouteEta(liveRoute)} · {formatRouteDistance(liveRoute.distanceKm)}
+            </span>
+          )}
+        </div>
         <div className="absolute bottom-3 left-3 right-3 bg-white/95 backdrop-blur rounded-2xl p-3 shadow-lg flex items-center gap-3">
           <span className={`text-[10px] font-black uppercase px-2.5 py-1 rounded-full border ${APPOINTMENT_STATUS_COLORS[appointment.status]}`}>
             {APPOINTMENT_STATUS_LABELS[appointment.status]}
@@ -327,11 +497,29 @@ function TrackingContent() {
                 </a>
               )}
             </div>
-            {appointment.tracking_updated_at && (
-              <p className="text-[9px] font-bold text-sky-100 mt-2 flex items-center gap-1">
-                <Navigation className="w-3 h-3" /> GPS actualizado: {api.formatDateTime(appointment.tracking_updated_at)}
-              </p>
-            )}
+            <div className="mt-2 flex items-center justify-between gap-2 flex-wrap">
+              {appointment.tracking_updated_at ? (
+                <p className="text-[9px] font-bold text-sky-100 flex items-center gap-1">
+                  {gpsStale ? <WifiOff className="w-3 h-3" /> : <Wifi className="w-3 h-3" />}
+                  {gpsStale
+                    ? `Última señal: ${gpsAgeLabel(appointment.tracking_updated_at)}`
+                    : `Ubicación en vivo · ${api.formatDateTime(appointment.tracking_updated_at)}`}
+                </p>
+              ) : appointment.driver_accepted_at ? (
+                <p className="text-[9px] font-bold text-sky-100 flex items-center gap-1">
+                  <WifiOff className="w-3 h-3" /> Esperando que el chofer comparta su ubicación...
+                </p>
+              ) : (
+                <p className="text-[9px] font-bold text-sky-100 flex items-center gap-1">
+                  <Clock className="w-3 h-3" /> El chofer aún no confirma el traslado.
+                </p>
+              )}
+              {liveRoute && (
+                <span className="text-[9px] font-black bg-white/20 rounded-full px-2 py-0.5">
+                  Llega en {formatRouteEta(liveRoute)}
+                </span>
+              )}
+            </div>
           </div>
         )}
 

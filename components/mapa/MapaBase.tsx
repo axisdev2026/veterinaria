@@ -17,6 +17,8 @@ export interface MapaBaseProps {
   style?: React.CSSProperties;
   opciones?: google.maps.MapOptions;
   onClick?: (point: LatLngPoint) => void;
+  onLoad?: (map: google.maps.Map) => void;
+  onUnmount?: (map: google.maps.Map) => void;
   children?: React.ReactNode;
 }
 
@@ -52,6 +54,8 @@ export function MapaBase({
   style,
   opciones = {},
   onClick,
+  onLoad,
+  onUnmount,
   children,
 }: MapaBaseProps) {
   const { estado, error } = useGoogleMaps();
@@ -117,6 +121,8 @@ export function MapaBase({
       mapContainerStyle={containerStyle}
       center={centroMemo}
       zoom={zoom}
+      onLoad={onLoad}
+      onUnmount={onUnmount}
       onClick={(e) => {
         if (e.latLng && onClick) {
           onClick({ lat: e.latLng.lat(), lng: e.latLng.lng() });

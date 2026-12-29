@@ -7,6 +7,7 @@ import { Button3D } from '@/components/ui/Button3D';
 import { Input3D } from '@/components/ui/Input3D';
 import { PetImage } from '@/components/ui/PetImage';
 import { useOperations } from '@/lib/operations/OperationsContext';
+import { isGpsStale } from '@/lib/operations/route';
 import * as api from '@/lib/operations/api';
 import {
   APPOINTMENT_STATUS_COLORS,
@@ -654,11 +655,19 @@ export default function AdminAppointmentsPage() {
                         className="w-full text-[11px] font-bold bg-white border border-slate-200 rounded-xl p-2 text-slate-800 disabled:opacity-50"
                       >
                         <option value="">Sin asignar</option>
-                        {drivers.map((d) => (
-                          <option key={d.id} value={d.id}>
-                            {d.full_name}{d.vehicle_model ? ` · ${d.vehicle_model}` : ''}
-                          </option>
-                        ))}
+                        {drivers.map((d) => {
+                          const onlineNow =
+                            Boolean(d.is_online) &&
+                            !isGpsStale(d.driver_status_updated_at, 60000);
+                          return (
+                            <option key={d.id} value={d.id}>
+                              {onlineNow ? '🟢 ' : '⚪ '}
+                              {d.full_name}
+                              {d.vehicle_model ? ` · ${d.vehicle_model}` : ''}
+                              {d.active_trip_count ? ` · ${d.active_trip_count} traslado(s)` : ''}
+                            </option>
+                          );
+                        })}
                       </select>
                       {drivers.length === 0 && (
                         <p className="text-[9px] font-bold text-amber-600 mt-1">
@@ -670,7 +679,23 @@ export default function AdminAppointmentsPage() {
                       )}
                       {appt.driver_name && (
                         <p className="text-[10px] font-bold text-emerald-600 mt-1">
-                          Actual: {appt.driver_name}{appt.driver_lat && appt.driver_lng ? ' · GPS activo' : ' · sin GPS'}
+                          Actual: {appt.driver_name}
+                          {appt.driver_accepted_at
+                            ? ' · aceptó el traslado'
+                            : appt.status === 'driver_assigned'
+                            ? ' · esperando aceptación'
+                            : ''}
+                          {appt.driver_lat && appt.driver_lng ? ' · GPS activo' : ' · sin GPS'}
+                        </p>
+                      )}
+                      {drivers.length > 0 &&
+                        drivers.every(
+                          (d) =>
+                            !d.is_online || isGpsStale(d.driver_status_updated_at, 60000)
+                        ) &&
+                        appt.location_type === 'home_visit' && (
+                        <p className="text-[9px] font-bold text-amber-600 mt-1">
+                          Ningún chofer está en línea ahora mismo; el aviso le llegará al conectarse.
                         </p>
                       )}
                     </div>
@@ -695,7 +720,9 @@ export default function AdminAppointmentsPage() {
                       ))}
                       {appt.status === 'driver_assigned' && (
                         <p className="text-[10px] font-bold text-indigo-600 w-full">
-                          Esperando que el chofer inicie el traslado.
+                          {appt.driver_accepted_at
+                            ? 'El chofer aceptó el traslado; esperando que lo inicie.'
+                            : 'Esperando que el chofer acepte e inicie el traslado.'}
                         </p>
                       )}
                       {appt.status === 'completed' && (
