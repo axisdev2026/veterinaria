@@ -65,7 +65,7 @@ export async function middleware(request: NextRequest) {
 
   // RBAC real por subruta de administración (el menú también se filtra, pero esto protege la URL).
   if (pathname.startsWith('/admin') && role) {
-    const managerOnly = ['/admin/branches', '/admin/finances', '/admin/tracking', '/admin/hr'];
+    const managerOnly = ['/admin/branches', '/admin/finances', '/admin/tracking', '/admin/hr', '/admin/services'];
     const clinicalOnly = ['/admin/pets'];
     const adminOnly = ['/admin/promotions', '/admin/whatsapp'];
 

@@ -60,6 +60,7 @@ export function OperationsProvider({ children }: { children: React.ReactNode }) 
   const [notificationsLoading, setNotificationsLoading] = useState(true);
   const refreshTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const notifyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const catalogTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const refreshFeed = useCallback(async () => {
     try {
@@ -150,6 +151,12 @@ export function OperationsProvider({ children }: { children: React.ReactNode }) 
         void refreshNotifications();
       }, 350);
     };
+    const scheduleCatalog = () => {
+      if (catalogTimer.current) clearTimeout(catalogTimer.current);
+      catalogTimer.current = setTimeout(() => {
+        void refreshCatalog();
+      }, 350);
+    };
     const scheduleBoth = () => {
       scheduleRefresh();
       scheduleNotify();
@@ -157,6 +164,8 @@ export function OperationsProvider({ children }: { children: React.ReactNode }) 
 
     const channel = supabase
       .channel(`ops-realtime-${profile.id}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'services_catalog' }, scheduleCatalog)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'branches' }, scheduleCatalog)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'appointments' }, scheduleBoth)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'tracking_sessions' }, scheduleRefresh)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'appointment_services' }, scheduleBoth)
@@ -175,9 +184,10 @@ export function OperationsProvider({ children }: { children: React.ReactNode }) 
     return () => {
       if (refreshTimer.current) clearTimeout(refreshTimer.current);
       if (notifyTimer.current) clearTimeout(notifyTimer.current);
+      if (catalogTimer.current) clearTimeout(catalogTimer.current);
       void supabase.removeChannel(channel);
     };
-  }, [profile, refreshFeed, refreshNotifications]);
+  }, [profile, refreshFeed, refreshNotifications, refreshCatalog]);
 
   const createNewAppointment = useCallback(
     async (input: CreateAppointmentInput) => {

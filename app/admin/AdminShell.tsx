@@ -24,6 +24,7 @@ import {
   Megaphone,
   LogOut,
   Users,
+  ClipboardList,
 } from 'lucide-react';
 
 interface AdminShellProps {
@@ -55,6 +56,7 @@ export default function AdminShell({ children, profile }: AdminShellProps) {
   }[] = [
     { name: 'Dashboard Central', href: '/admin/dashboard', icon: LayoutDashboard, roles: ['admin', 'manager', 'vet', 'groomer'] },
     { name: 'Recursos Humanos', href: '/admin/hr', icon: Users, roles: ['admin', 'manager'] },
+    { name: 'Servicios y precios', href: '/admin/services', icon: ClipboardList, roles: ['admin', 'manager'] },
     { name: 'Sucursales & Personal', href: '/admin/branches', icon: Building2, roles: ['admin', 'manager'] },
     { name: 'Expedientes Clínicos', href: '/admin/pets', icon: Dog, roles: ['admin', 'manager', 'vet'] },
     { name: 'Agenda de Citas', href: '/admin/appointments', icon: Calendar, roles: ['admin', 'manager', 'vet', 'groomer'] },

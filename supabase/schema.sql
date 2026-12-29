@@ -22,6 +22,8 @@ CREATE TABLE IF NOT EXISTS public.branches (
     address TEXT NOT NULL,
     phone TEXT,
     is_active BOOLEAN DEFAULT TRUE NOT NULL,
+    home_visit_fee NUMERIC(10,2) DEFAULT 0.00 NOT NULL CHECK (home_visit_fee >= 0),
+    home_visit_per_km NUMERIC(10,2) DEFAULT 0.00 NOT NULL CHECK (home_visit_per_km >= 0),
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL
 );
 
@@ -132,6 +134,7 @@ CREATE TABLE IF NOT EXISTS public.pets (
     birth_date DATE,
     age INT,
     weight NUMERIC(5,2),
+    height_cm NUMERIC(5,1),
     photo_url TEXT,
     allergies TEXT[],
     medical_notes TEXT,
@@ -188,6 +191,8 @@ CREATE TABLE IF NOT EXISTS public.appointments (
     tax_amount NUMERIC(10,2) DEFAULT 0.00 NOT NULL,
     estimated_cost NUMERIC(10,2) DEFAULT 0.00 NOT NULL,
     final_cost NUMERIC(10,2),
+    home_visit_fee NUMERIC(10,2) DEFAULT 0.00 NOT NULL,
+    home_visit_distance_km NUMERIC(10,3),
     payment_method TEXT DEFAULT 'cash' NOT NULL,
     notes TEXT,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL

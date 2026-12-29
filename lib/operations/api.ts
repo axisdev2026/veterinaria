@@ -24,6 +24,7 @@ import type {
   PromotionRecord,
   ScheduleBlockRecord,
   ServiceCatalogItem,
+  ServiceCatalogInput,
   StaffHrProfile,
   StaffHrProfileInput,
   StaffMember,
@@ -62,7 +63,7 @@ export async function fetchAppointmentsFeed(): Promise<FeedAppointment[]> {
 export async function fetchBranches(): Promise<Branch[]> {
   const { data, error } = await supabase()
     .from('branches')
-    .select('id, name, address, phone, lat, lng, manager_name, is_active, open_time, close_time, working_days, created_at')
+    .select('id, name, address, phone, lat, lng, manager_name, is_active, open_time, close_time, working_days, home_visit_fee, home_visit_per_km, created_at')
     .order('name');
   return unwrap(data as Branch[] | null, error, []);
 }
@@ -202,6 +203,96 @@ export async function fetchServices(): Promise<ServiceCatalogItem[]> {
   return unwrap(data as ServiceCatalogItem[] | null, error, []);
 }
 
+export async function fetchAllServices(): Promise<ServiceCatalogItem[]> {
+  const { data, error } = await supabase()
+    .from('services_catalog')
+    .select('*')
+    .order('category')
+    .order('title');
+  return unwrap(data as ServiceCatalogItem[] | null, error, []);
+}
+
+export async function createService(input: ServiceCatalogInput): Promise<ServiceCatalogItem> {
+  const { data, error } = await supabase()
+    .from('services_catalog')
+    .insert({
+      title: input.title.trim(),
+      description: input.description?.trim() || null,
+      category: input.category,
+      duration_minutes: input.duration_minutes,
+      required_role: input.required_role,
+      base_price: input.base_price,
+      has_tax: input.has_tax,
+      tax_rate: input.tax_rate,
+      is_active: input.is_active,
+      icon: input.icon?.trim() || null,
+    })
+    .select('*')
+    .single();
+  if (error) throw new Error(error.message);
+  return data as ServiceCatalogItem;
+}
+
+export async function updateService(
+  id: string,
+  input: ServiceCatalogInput
+): Promise<ServiceCatalogItem> {
+  const { data, error } = await supabase()
+    .from('services_catalog')
+    .update({
+      title: input.title.trim(),
+      description: input.description?.trim() || null,
+      category: input.category,
+      duration_minutes: input.duration_minutes,
+      required_role: input.required_role,
+      base_price: input.base_price,
+      has_tax: input.has_tax,
+      tax_rate: input.tax_rate,
+      is_active: input.is_active,
+      icon: input.icon?.trim() || null,
+    })
+    .eq('id', id)
+    .select('*')
+    .single();
+  if (error) throw new Error(error.message);
+  return data as ServiceCatalogItem;
+}
+
+export async function updateServiceActive(id: string, isActive: boolean): Promise<void> {
+  const { error } = await supabase()
+    .from('services_catalog')
+    .update({ is_active: isActive })
+    .eq('id', id);
+  if (error) throw new Error(error.message);
+}
+
+export async function deleteService(id: string): Promise<void> {
+  const { error } = await supabase().from('services_catalog').delete().eq('id', id);
+  if (error) throw new Error(error.message);
+}
+
+export async function updateBranchHomeVisitRates(
+  branchId: string,
+  rates: { homeVisitFee: number; homeVisitPerKm: number }
+): Promise<void> {
+  const { error } = await supabase()
+    .from('branches')
+    .update({
+      home_visit_fee: Math.max(0, Number(rates.homeVisitFee) || 0),
+      home_visit_per_km: Math.max(0, Number(rates.homeVisitPerKm) || 0),
+    })
+    .eq('id', branchId);
+  if (error) throw new Error(error.message);
+}
+
+export async function checkCurpAvailable(curp: string): Promise<boolean> {
+  const { data, error } = await supabase().rpc('is_curp_available', {
+    p_curp: curp.trim().toUpperCase(),
+  });
+  if (error) throw new Error(error.message);
+  return data === true;
+}
+
 export interface SaleRecord {
   id: string;
   branch_id: string;
@@ -296,6 +387,8 @@ export async function createBranch(input: {
   open_time?: string;
   close_time?: string;
   working_days?: number[];
+  home_visit_fee?: number;
+  home_visit_per_km?: number;
 }): Promise<Branch> {
   const { data, error } = await supabase()
     .from('branches')
@@ -304,6 +397,8 @@ export async function createBranch(input: {
       open_time: input.open_time ?? '09:00',
       close_time: input.close_time ?? '19:00',
       working_days: input.working_days ?? [1, 2, 3, 4, 5, 6],
+      home_visit_fee: input.home_visit_fee ?? 0,
+      home_visit_per_km: input.home_visit_per_km ?? 0,
       is_active: true,
     })
     .select('*')
@@ -317,7 +412,18 @@ export async function updateBranch(
   patch: Partial<
     Pick<
       Branch,
-      'name' | 'address' | 'phone' | 'lat' | 'lng' | 'manager_name' | 'is_active' | 'open_time' | 'close_time' | 'working_days'
+      | 'name'
+      | 'address'
+      | 'phone'
+      | 'lat'
+      | 'lng'
+      | 'manager_name'
+      | 'is_active'
+      | 'open_time'
+      | 'close_time'
+      | 'working_days'
+      | 'home_visit_fee'
+      | 'home_visit_per_km'
     >
   >
 ): Promise<void> {
@@ -555,9 +661,12 @@ export async function createPet(input: {
   species: string;
   breed: string | null;
   age: number | null;
+  birthDate?: string | null;
   weight: number | null;
+  heightCm?: number | null;
   allergies: string[] | null;
   medicalNotes: string | null;
+  photoUrl?: string | null;
 }): Promise<PetRecord> {
   const { data, error } = await supabase()
     .from('pets')
@@ -567,9 +676,12 @@ export async function createPet(input: {
       species: input.species,
       breed: input.breed,
       age: input.age,
+      birth_date: input.birthDate ?? null,
       weight: input.weight,
+      height_cm: input.heightCm ?? null,
       allergies: input.allergies,
       medical_notes: input.medicalNotes,
+      photo_url: input.photoUrl ?? null,
     })
     .select('*')
     .single();

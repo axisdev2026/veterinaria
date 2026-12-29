@@ -10,6 +10,7 @@ import { PetImage } from '@/components/ui/PetImage';
 import { GoogleMapsProvider } from '@/lib/GoogleMapsContext';
 import { useOperations } from '@/lib/operations/OperationsContext';
 import * as api from '@/lib/operations/api';
+import { calculateHomeVisit, HOME_VISIT_TAX_RATE, roundMoney } from '@/lib/operations/homeVisit';
 import type { PetRecord } from '@/lib/operations/types';
 import BuscadorDireccionMaps, { DireccionCompleta } from '@/components/mapa/BuscadorDireccionMaps';
 import {
@@ -133,9 +134,24 @@ function RequestServiceContent() {
     (sum, s) => sum + (s.has_tax ? Number(s.base_price) * (Number(s.tax_rate) / 100) : 0),
     0
   );
-  const homeFee = locationType === 'home_visit' ? 150 : 0;
-  const totalEstimated = subtotalServices + taxServices + homeFee + (homeFee > 0 ? homeFee * 0.16 : 0);
+  // Tarifa de domicilio configurada por la clínica: cuota fija + costo por km (distancia en línea recta).
+  const homeVisit = useMemo(
+    () =>
+      calculateHomeVisit(
+        selectedBranch,
+        selectedBranch ? { lat: selectedBranch.lat, lng: selectedBranch.lng } : null,
+        { lat: addressInfo.lat, lng: addressInfo.lng }
+      ),
+    [selectedBranch, addressInfo.lat, addressInfo.lng]
+  );
+  const homeFee = locationType === 'home_visit' ? homeVisit.fee : 0;
+  const rawHomeFeeTax = locationType === 'home_visit' ? homeFee * HOME_VISIT_TAX_RATE : 0;
+  const homeFeeTax = roundMoney(rawHomeFeeTax);
+  const totalTax = roundMoney(taxServices + rawHomeFeeTax);
+  const totalEstimated = roundMoney(subtotalServices + homeFee + taxServices + rawHomeFeeTax);
   const totalDuration = chosenServices.reduce((sum, s) => sum + (s.duration_minutes || 30), 0) || 30;
+  const selectedBranchHasHomeRates =
+    Number(selectedBranch?.home_visit_fee ?? 0) > 0 || Number(selectedBranch?.home_visit_per_km ?? 0) > 0;
 
   const toggleService = (id: string) => {
     setSelectedServices((prev) =>
@@ -186,7 +202,11 @@ function RequestServiceContent() {
     if (step === 2) {
       if (!branchId) return false;
       if (locationType === 'home_visit') {
-        return Boolean(addressInfo.formatted_address && addressInfo.lat && addressInfo.lng);
+        return Boolean(
+          addressInfo.formatted_address &&
+            typeof addressInfo.lat === 'number' &&
+            typeof addressInfo.lng === 'number'
+        );
       }
       return true;
     }
@@ -379,6 +399,38 @@ function RequestServiceContent() {
                   <Navigation className="w-3 h-3" /> Busca tu dirección o toca el mapa para fijar el pin exacto.
                 </p>
               )}
+              {locationType === 'home_visit' && selectedBranch && (
+                <div className="mt-3 bg-pawsBlue-50 border border-pawsBlue-100 rounded-2xl p-3 text-[10px] font-bold text-slate-600 flex flex-col gap-1">
+                  {!selectedBranchHasHomeRates ? (
+                    <span>Esta sucursal no tiene cargo por visita a domicilio configurado.</span>
+                  ) : (
+                    <>
+                      <span className="flex justify-between gap-2">
+                        <span>Cuota fija</span>
+                        <span className="text-slate-900">{api.formatMoney(selectedBranch.home_visit_fee)}</span>
+                      </span>
+                      <span className="flex justify-between gap-2">
+                        <span>Costo por km</span>
+                        <span className="text-slate-900">
+                          {api.formatMoney(selectedBranch.home_visit_per_km)} / km
+                        </span>
+                      </span>
+                      {homeVisit.distanceKm !== null && (
+                        <span className="flex justify-between gap-2">
+                          <span>Distancia aprox. (línea recta)</span>
+                          <span className="text-slate-900">{homeVisit.distanceKm.toFixed(2)} km</span>
+                        </span>
+                      )}
+                      <span className="flex justify-between gap-2 pt-1 border-t border-pawsBlue-100 text-xs">
+                        <span>Cargo por domicilio + IVA</span>
+                        <span className="text-pawsBlue-700 font-black">
+                          {api.formatMoney(homeFee + homeFeeTax)}
+                        </span>
+                      </span>
+                    </>
+                  )}
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -387,6 +439,15 @@ function RequestServiceContent() {
       {/* Step 3: Services */}
       {step === 3 && (
         <div className="flex flex-col gap-2.5">
+          {services.length === 0 && (
+            <Card3D interactive={false} className="bg-white border-2 border-dashed border-pawsBlue-200 text-center py-8">
+              <AlertCircle className="w-8 h-8 mx-auto text-pawsBlue-300" />
+              <p className="mt-2 font-black text-sm text-slate-800">La clínica aún no ha publicado servicios</p>
+              <p className="text-[11px] font-semibold text-slate-500 mt-1">
+                Pide al personal de la veterinaria que configure el catálogo y sus precios en “Servicios y precios”.
+              </p>
+            </Card3D>
+          )}
           {services.map((svc) => {
             const selected = selectedServices.includes(svc.id);
             return (
@@ -596,6 +657,26 @@ function RequestServiceContent() {
               ))}
             </div>
           )}
+          {locationType === 'home_visit' && (
+            <div className="flex flex-col gap-1 pt-1 border-t border-slate-100">
+              {homeVisit.distanceKm !== null && (
+                <div className="flex justify-between gap-2">
+                  <span>Distancia a sucursal</span>
+                  <span className="text-slate-900">{homeVisit.distanceKm.toFixed(2)} km</span>
+                </div>
+              )}
+              <div className="flex justify-between gap-2">
+                <span>Visita a domicilio</span>
+                <span className="text-slate-900">{api.formatMoney(homeFee)}</span>
+              </div>
+              {homeFeeTax > 0 && (
+                <div className="flex justify-between gap-2">
+                  <span>IVA visita a domicilio</span>
+                  <span className="text-slate-900">{api.formatMoney(homeFeeTax)}</span>
+                </div>
+              )}
+            </div>
+          )}
           {selectedVet && (
             <div className="flex justify-between gap-2">
               <span>Veterinario</span>
@@ -611,10 +692,16 @@ function RequestServiceContent() {
             </div>
           )}
           {chosenServices.length > 0 && (
-            <div className="flex justify-between gap-2 pt-1 border-t border-slate-100">
-              <span>Total estimado (IVA incluido)</span>
-              <span className="text-pawsBlue-600 font-black text-sm">{api.formatMoney(totalEstimated)}</span>
-            </div>
+            <>
+              <div className="flex justify-between gap-2 pt-1 border-t border-slate-100">
+                <span>IVA total</span>
+                <span className="text-slate-900">{api.formatMoney(totalTax)}</span>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span>Total estimado (IVA incluido)</span>
+                <span className="text-pawsBlue-600 font-black text-sm">{api.formatMoney(totalEstimated)}</span>
+              </div>
+            </>
           )}
         </div>
       </Card3D>

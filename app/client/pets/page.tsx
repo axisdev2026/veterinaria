@@ -7,6 +7,7 @@ import { Button3D } from '@/components/ui/Button3D';
 import { Badge3D } from '@/components/ui/Badge3D';
 import { PetImage } from '@/components/ui/PetImage';
 import PetCarnetPanel from '@/components/carnet/PetCarnetPanel';
+import AddPetModal from '@/components/pets/AddPetModal';
 import { useOperations } from '@/lib/operations/OperationsContext';
 import * as api from '@/lib/operations/api';
 import {
@@ -34,6 +35,7 @@ import {
   Home,
   Building2,
   Sparkles,
+  Plus,
 } from 'lucide-react';
 
 export default function ClientPetsPage() {
@@ -45,6 +47,7 @@ export default function ClientPetsPage() {
   const [selectedPetId, setSelectedPetId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [showAddPet, setShowAddPet] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -130,14 +133,37 @@ export default function ClientPetsPage() {
               : 'Aún no tienes mascotas registradas'}
           </p>
         </div>
-        <Link
-          href="/client/request-service"
-          className="w-11 h-11 rounded-2xl bg-pawsBlue-500 text-white flex items-center justify-center shadow-btn-paws"
-          title="Agendar cita"
-        >
-          <CalendarPlus className="w-5 h-5" />
-        </Link>
+        <div className="flex items-center gap-2">
+          <Button3D
+            variant="blue"
+            size="sm"
+            onClick={() => setShowAddPet(true)}
+            icon={<Plus className="w-4 h-4" />}
+          >
+            Agregar mascota
+          </Button3D>
+          <Link
+            href="/client/request-service"
+            className="w-11 h-11 rounded-2xl bg-pawsBlue-500 text-white flex items-center justify-center shadow-btn-paws"
+            title="Agendar cita"
+          >
+            <CalendarPlus className="w-5 h-5" />
+          </Link>
+        </div>
       </div>
+
+      {showAddPet && profile && (
+        <AddPetModal
+          open={showAddPet}
+          ownerId={profile.id}
+          onClose={() => setShowAddPet(false)}
+          onCreated={(created) => {
+            setPets((prev) => [created, ...prev]);
+            setSelectedPetId(created.id);
+            setShowAddPet(false);
+          }}
+        />
+      )}
 
       {/* Pets */}
       {pets.length === 0 ? (
@@ -145,11 +171,18 @@ export default function ClientPetsPage() {
           <Dog className="w-10 h-10 mx-auto text-pawsBlue-400" />
           <p className="mt-3 font-black text-slate-800">Todavía no registras una mascota</p>
           <p className="text-xs text-slate-500 font-semibold mt-1">
-            Agrega a tu mascota desde el onboarding para poder agendar servicios.
+            Agrega a tu primera mascota para poder agendar servicios.
           </p>
-          <Link href="/onboarding" className="inline-block mt-4">
-            <Button3D variant="blue" size="sm">Registrar mascota</Button3D>
-          </Link>
+          <div className="mt-4 flex justify-center">
+            <Button3D
+              variant="blue"
+              size="sm"
+              onClick={() => setShowAddPet(true)}
+              icon={<Plus className="w-4 h-4" />}
+            >
+              Registrar mascota
+            </Button3D>
+          </div>
         </Card3D>
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
@@ -179,6 +212,16 @@ export default function ClientPetsPage() {
               </button>
             );
           })}
+          <button
+            type="button"
+            onClick={() => setShowAddPet(true)}
+            className="w-full rounded-3xl p-3 border-2 border-dashed border-pawsBlue-300 bg-pawsBlue-50/50 text-pawsBlue-700 flex flex-col items-center justify-center gap-2 min-h-[150px] hover:bg-pawsBlue-50 transition-all"
+          >
+            <span className="w-11 h-11 rounded-2xl bg-white border border-pawsBlue-200 flex items-center justify-center shadow-sm">
+              <Plus className="w-5 h-5" />
+            </span>
+            <span className="text-xs font-black">Agregar mascota</span>
+          </button>
         </div>
       )}
 

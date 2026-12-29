@@ -88,6 +88,8 @@ export interface FeedAppointment {
   tax_amount: number;
   estimated_cost: number;
   final_cost: number | null;
+  home_visit_fee: number | null;
+  home_visit_distance_km: number | null;
   payment_method: string;
   notes: string | null;
   cancelled_reason: string | null;
@@ -132,6 +134,8 @@ export interface Branch {
   open_time: string;
   close_time: string;
   working_days: number[];
+  home_visit_fee: number;
+  home_visit_per_km: number;
   created_at?: string;
 }
 
@@ -147,7 +151,44 @@ export interface ServiceCatalogItem {
   tax_rate: number;
   is_active: boolean;
   icon: string | null;
+  created_at?: string;
 }
+
+export interface ServiceCatalogInput {
+  title: string;
+  description: string | null;
+  category: string;
+  duration_minutes: number;
+  required_role: string;
+  base_price: number;
+  has_tax: boolean;
+  tax_rate: number;
+  is_active: boolean;
+  icon: string | null;
+}
+
+export const SERVICE_CATEGORY_LABELS: Record<string, string> = {
+  consultation: 'Consulta',
+  grooming: 'Estética',
+  vaccine: 'Vacunación',
+  surgery: 'Cirugía',
+  'de-worming': 'Desparasitación',
+};
+
+export const SERVICE_CATEGORY_OPTIONS: { value: string; label: string }[] = [
+  { value: 'consultation', label: 'Consulta' },
+  { value: 'grooming', label: 'Estética' },
+  { value: 'vaccine', label: 'Vacunación' },
+  { value: 'surgery', label: 'Cirugía' },
+  { value: 'de-worming', label: 'Desparasitación' },
+];
+
+export const SERVICE_ROLE_OPTIONS: { value: string; label: string }[] = [
+  { value: 'vet', label: 'Médico Veterinario' },
+  { value: 'groomer', label: 'Estilista' },
+  { value: 'manager', label: 'Gerente' },
+  { value: 'admin', label: 'Administrador' },
+];
 
 export type DayOfWeek =
   | 'monday'
@@ -317,6 +358,7 @@ export interface PetRecord {
   birth_date: string | null;
   age: number | null;
   weight: number | null;
+  height_cm: number | null;
   photo_url: string | null;
   allergies: string[] | null;
   medical_notes: string | null;

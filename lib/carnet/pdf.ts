@@ -4,6 +4,7 @@ import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import type { DewormingRecord, PetRecord, VaccineRecord } from '@/lib/operations/types';
 import { formatDateShort, formatDateLong, speciesLabel, todayLocalISO } from '@/lib/operations/api';
+import { formatPetAge } from '@/lib/pets/age';
 
 interface CarnetPdfInput {
   pet: PetRecord;
@@ -69,11 +70,17 @@ export function downloadPetCarnetPdf(input: CarnetPdfInput): void {
   doc.text(pet.name || 'Mascota', 40, 58);
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(10);
+  const ageText = pet.birth_date
+    ? formatPetAge(pet.birth_date, pet.age)
+    : pet.age
+    ? `${pet.age} años`
+    : null;
   const petMeta = [
     speciesLabel(pet.species),
     pet.breed || null,
     pet.weight ? `${pet.weight} kg` : null,
-    pet.age ? `${pet.age} años` : null,
+    pet.height_cm ? `${pet.height_cm} cm` : null,
+    ageText,
   ]
     .filter(Boolean)
     .join(' · ');
@@ -92,6 +99,9 @@ export function downloadPetCarnetPdf(input: CarnetPdfInput): void {
   const infoLines: string[] = [
     `Dueño: ${ownerName || '—'}${ownerPhone ? ` · Tel. ${ownerPhone}` : ''}`,
   ];
+  if (pet.birth_date) {
+    infoLines.push(`Fecha de nacimiento: ${formatDateLong(pet.birth_date)}`);
+  }
   if (pet.allergies && pet.allergies.length > 0) {
     infoLines.push(`Alergias: ${pet.allergies.join(', ')}`);
   }

@@ -347,6 +347,19 @@ function TrackingContent() {
                 <Stethoscope className="w-3.5 h-3.5 text-slate-400" /> {appointment.assigned_vet_name}
               </span>
             )}
+            {appointment.location_type === 'home_visit' && Number(appointment.home_visit_fee ?? 0) > 0 && (
+              <span className="flex items-center justify-between pt-2 border-t border-slate-100">
+                <span>
+                  Visita a domicilio
+                  {appointment.home_visit_distance_km != null
+                    ? ` (${Number(appointment.home_visit_distance_km).toFixed(2)} km)`
+                    : ''}
+                </span>
+                <span className="font-black text-slate-900">
+                  {api.formatMoney(appointment.home_visit_fee)} + IVA
+                </span>
+              </span>
+            )}
             <span className="flex items-center justify-between pt-2 border-t border-slate-100">
               <span>Total estimado</span>
               <span className="font-black text-slate-900 text-sm">{api.formatMoney(appointment.estimated_cost)}</span>
