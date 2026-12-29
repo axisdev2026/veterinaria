@@ -590,7 +590,7 @@ function BranchesContent() {
             </h2>
             <p className="text-[10px] font-semibold text-slate-500 mt-0.5">
               {isAdmin
-                ? 'Como administrador puedes promover a un cliente registrado a veterinario, chofer o gerente.'
+                ? 'Para dar de alta cuentas nuevas usa Recursos Humanos. Aquí puedes promover a un cliente registrado o cambiar rol y sucursal.'
                 : 'Solo un administrador puede cambiar roles y sucursales.'}
             </p>
           </div>

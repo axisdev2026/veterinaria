@@ -8,6 +8,7 @@ import MapaBase from '@/components/mapa/MapaBase';
 import { PetImage } from '@/components/ui/PetImage';
 import { Button3D } from '@/components/ui/Button3D';
 import NotificationCenter from '@/components/notifications/NotificationCenter';
+import MyEarningsCard from '@/components/hr/MyEarningsCard';
 import { useOperations } from '@/lib/operations/OperationsContext';
 import * as api from '@/lib/operations/api';
 import { createClient } from '@/lib/supabase/client';
@@ -79,6 +80,11 @@ function DriverContent() {
 
   const activeList = useMemo(
     () => myAppointments.filter((a) => ACTIVE_STATUSES.includes(a.status)),
+    [myAppointments]
+  );
+
+  const completedRides = useMemo(
+    () => myAppointments.filter((a) => a.status === 'completed').length,
     [myAppointments]
   );
 
@@ -472,6 +478,8 @@ function DriverContent() {
             )}
           </>
         )}
+
+        <MyEarningsCard theme="dark" refreshKey={completedRides} />
       </main>
     </div>
   );

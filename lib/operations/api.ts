@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/client';
+import { PAY_FREQUENCY_LABELS } from './types';
 import type {
   AppointmentLocationType,
   AppointmentStatus,
@@ -13,12 +14,20 @@ import type {
   PetRecord,
   PrescriptionRecord,
   DayOfWeek,
+  EmploymentType,
+  HrStatus,
+  MyHrDashboard,
+  PayFrequency,
+  PayrollPreviewRow,
   ProductRecord,
   ProfileLite,
   PromotionRecord,
   ScheduleBlockRecord,
   ServiceCatalogItem,
+  StaffHrProfile,
+  StaffHrProfileInput,
   StaffMember,
+  StaffPayment,
   StaffScheduleRecord,
   VaccineRecord,
 } from './types';
@@ -405,6 +414,123 @@ export async function deleteScheduleBlock(id: string): Promise<void> {
   if (error) throw new Error(error.message);
 }
 
+// ---------- RRHH / Nómina ----------
+export async function fetchStaffHrProfiles(): Promise<StaffHrProfile[]> {
+  const { data, error } = await supabase()
+    .from('staff_hr_profiles')
+    .select('*')
+    .order('created_at', { ascending: true });
+  return unwrap(data as StaffHrProfile[] | null, error, []);
+}
+
+export async function upsertStaffHrProfile(input: StaffHrProfileInput): Promise<StaffHrProfile> {
+  const { data, error } = await supabase()
+    .from('staff_hr_profiles')
+    .upsert(input, { onConflict: 'staff_id' })
+    .select('*')
+    .single();
+  if (error) throw new Error(error.message);
+  return data as StaffHrProfile;
+}
+
+export async function fetchPayrollPreview(
+  periodStart: string,
+  periodEnd: string
+): Promise<PayrollPreviewRow[]> {
+  const { data, error } = await supabase().rpc('get_payroll_preview', {
+    p_period_start: periodStart,
+    p_period_end: periodEnd,
+  });
+  return unwrap(data as PayrollPreviewRow[] | null, error, []);
+}
+
+export async function registerStaffPayment(input: {
+  staffId: string;
+  periodStart: string;
+  periodEnd: string;
+  bonus?: number;
+  deduction?: number;
+  paymentMethod?: string | null;
+  notes?: string | null;
+}): Promise<StaffPayment> {
+  const { data, error } = await supabase().rpc('register_staff_payment', {
+    p_staff_id: input.staffId,
+    p_period_start: input.periodStart,
+    p_period_end: input.periodEnd,
+    p_bonus: input.bonus ?? 0,
+    p_deduction: input.deduction ?? 0,
+    p_payment_method: input.paymentMethod ?? null,
+    p_notes: input.notes ?? null,
+  });
+  if (error) throw new Error(error.message);
+  const row = Array.isArray(data) ? data[0] : data;
+  return row as StaffPayment;
+}
+
+export async function fetchStaffPayments(): Promise<StaffPayment[]> {
+  const { data, error } = await supabase()
+    .from('staff_payments')
+    .select('*')
+    .order('paid_at', { ascending: false });
+  return unwrap(data as StaffPayment[] | null, error, []);
+}
+
+export async function deleteStaffPayment(id: string): Promise<void> {
+  const { error } = await supabase().from('staff_payments').delete().eq('id', id);
+  if (error) throw new Error(error.message);
+}
+
+export async function fetchMyHrDashboard(): Promise<MyHrDashboard> {
+  const { data, error } = await supabase().rpc('get_my_hr_dashboard');
+  if (error) throw new Error(error.message);
+  return data as MyHrDashboard;
+}
+
+export interface CreateStaffAccountInput {
+  fullName: string;
+  email: string;
+  password?: string;
+  role: string;
+  branchId?: string | null;
+  phone?: string | null;
+  hr?: {
+    positionTitle?: string | null;
+    employmentType?: EmploymentType;
+    baseAmount?: number;
+    payFrequency?: PayFrequency;
+    commissionRate?: number;
+    perServiceFee?: number;
+    hireDate?: string;
+    paymentMethod?: string | null;
+    status?: HrStatus;
+    notes?: string | null;
+  };
+}
+
+export interface CreateStaffAccountResult {
+  mode: 'created' | 'existing';
+  id: string;
+  email: string;
+  password?: string;
+  role: string;
+  message: string;
+}
+
+export async function createStaffAccount(
+  input: CreateStaffAccountInput
+): Promise<CreateStaffAccountResult> {
+  const res = await fetch('/api/admin/staff', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data?.error || 'No se pudo crear la cuenta del integrante.');
+  }
+  return data as CreateStaffAccountResult;
+}
+
 export interface ProfileDirectoryItem {
   id: string;
   full_name: string;
@@ -769,4 +895,73 @@ export function roleLabel(role: string | null | undefined): string {
     client: 'Cliente',
   };
   return map[role ?? ''] ?? 'Usuario';
+}
+
+export function compensationSummary(
+  hr:
+    | {
+        employment_type?: string | null;
+        base_amount?: number | null;
+        pay_frequency?: string | null;
+        commission_rate?: number | null;
+        per_service_fee?: number | null;
+      }
+    | null
+    | undefined
+): string {
+  if (!hr) return 'Sin esquema de pago';
+  const type = (hr.employment_type ?? 'salary') as EmploymentType;
+  const freq = (hr.pay_frequency ?? 'biweekly') as PayFrequency;
+  const parts: string[] = [];
+  if (type === 'salary' || type === 'mixed') {
+    if (Number(hr.base_amount ?? 0) > 0) {
+      parts.push(`${formatMoney(hr.base_amount)} ${PAY_FREQUENCY_LABELS[freq] ?? freq}`);
+    }
+  }
+  if (type === 'honorarios' || type === 'mixed') {
+    if (Number(hr.commission_rate ?? 0) > 0) {
+      parts.push(`${Number(hr.commission_rate)}% por servicio`);
+    }
+    if (Number(hr.per_service_fee ?? 0) > 0) {
+      parts.push(`${formatMoney(hr.per_service_fee)} por servicio`);
+    }
+  }
+  if (parts.length === 0) {
+    if (type === 'honorarios') return 'Honorarios por servicio (sin tarifa configurada)';
+    if (type === 'mixed') return 'Mixto (sin montos configurados)';
+    return 'Sueldo fijo (sin monto configurado)';
+  }
+  return parts.join(' + ');
+}
+
+/** Devuelve el rango del periodo actual según la frecuencia de pago. */
+export function currentPayPeriod(frequency: PayFrequency, baseDate?: Date): { start: string; end: string } {
+  const d = baseDate ?? new Date();
+  const y = d.getFullYear();
+  const m = d.getMonth();
+  const day = d.getDate();
+  const iso = (date: Date) => {
+    const yy = date.getFullYear();
+    const mm = String(date.getMonth() + 1).padStart(2, '0');
+    const dd = String(date.getDate()).padStart(2, '0');
+    return `${yy}-${mm}-${dd}`;
+  };
+  if (frequency === 'weekly') {
+    const dow = d.getDay();
+    const diffToMonday = (dow + 6) % 7;
+    const start = new Date(y, m, day - diffToMonday);
+    const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6);
+    return { start: iso(start), end: iso(end) };
+  }
+  if (frequency === 'monthly') {
+    return {
+      start: iso(new Date(y, m, 1)),
+      end: iso(new Date(y, m + 1, 0)),
+    };
+  }
+  // Quincenal: día 1-15 o 16-fin de mes
+  if (day <= 15) {
+    return { start: iso(new Date(y, m, 1)), end: iso(new Date(y, m, 15)) };
+  }
+  return { start: iso(new Date(y, m, 16)), end: iso(new Date(y, m + 1, 0)) };
 }

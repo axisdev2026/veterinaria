@@ -190,6 +190,124 @@ export interface StaffMember {
   license_plate: string | null;
 }
 
+// ---------- RRHH / Nómina ----------
+export type EmploymentType = 'salary' | 'honorarios' | 'mixed';
+export type PayFrequency = 'weekly' | 'biweekly' | 'monthly';
+export type HrStatus = 'active' | 'inactive';
+
+export const EMPLOYMENT_TYPE_LABELS: Record<EmploymentType, string> = {
+  salary: 'Sueldo fijo',
+  honorarios: 'Honorarios',
+  mixed: 'Mixto (sueldo + comisiones)',
+};
+
+export const PAY_FREQUENCY_LABELS: Record<PayFrequency, string> = {
+  weekly: 'Semanal',
+  biweekly: 'Quincenal',
+  monthly: 'Mensual',
+};
+
+export const PAY_FREQUENCY_DAYS: Record<PayFrequency, number> = {
+  weekly: 7,
+  biweekly: 15,
+  monthly: 30,
+};
+
+export interface StaffHrProfile {
+  staff_id: string;
+  position_title: string | null;
+  employment_type: EmploymentType;
+  base_amount: number;
+  pay_frequency: PayFrequency;
+  commission_rate: number;
+  per_service_fee: number;
+  hire_date: string;
+  payment_method: string | null;
+  payment_details: string | null;
+  status: HrStatus;
+  notes: string | null;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface StaffHrProfileInput {
+  staff_id: string;
+  position_title: string | null;
+  employment_type: EmploymentType;
+  base_amount: number;
+  pay_frequency: PayFrequency;
+  commission_rate: number;
+  per_service_fee: number;
+  hire_date: string;
+  payment_method: string | null;
+  payment_details: string | null;
+  status: HrStatus;
+  notes: string | null;
+}
+
+export interface StaffPayment {
+  id: string;
+  staff_id: string;
+  period_start: string;
+  period_end: string;
+  base_amount: number;
+  services_count: number;
+  sales_total: number;
+  commission_total: number;
+  service_fee_total: number;
+  bonus: number;
+  deduction: number;
+  total_amount: number;
+  status: 'paid';
+  paid_at: string;
+  payment_method: string | null;
+  notes: string | null;
+  created_by: string | null;
+  created_at: string;
+}
+
+export interface PayrollPreviewRow {
+  staff_id: string;
+  full_name: string;
+  email: string;
+  role: string;
+  branch_id: string | null;
+  position_title: string | null;
+  employment_type: EmploymentType;
+  pay_frequency: PayFrequency;
+  base_amount: number;
+  base_for_period: number;
+  commission_rate: number;
+  per_service_fee: number;
+  services_count: number;
+  sales_total: number;
+  commission_total: number;
+  service_fee_total: number;
+  total_estimated: number;
+  hr_status: HrStatus;
+  payment_id: string | null;
+  payment_total: number | null;
+  payment_paid_at: string | null;
+  payment_method: string | null;
+}
+
+export interface MyHrDashboard {
+  profile: StaffHrProfile | null;
+  role: string | null;
+  period_start: string;
+  period_end: string;
+  base_for_period: number;
+  services_count: number;
+  sales_total: number;
+  commission_total: number;
+  service_fee_total: number;
+  total_estimated: number;
+  paid_in_period: number | null;
+  paid_at: string | null;
+  payments: StaffPayment[];
+  lifetime_services: number;
+}
+
 export interface PetRecord {
   id: string;
   owner_id: string;

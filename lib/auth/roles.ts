@@ -7,8 +7,8 @@ export const STAFF_ROLES: UserRole[] = ['admin', 'manager', 'vet', 'groomer'];
 export const ROLE_HOME: Record<UserRole, string> = {
   admin: '/admin/dashboard',
   manager: '/admin/dashboard',
-  vet: '/admin/dashboard',
-  groomer: '/admin/dashboard',
+  vet: '/staff',
+  groomer: '/staff',
   driver: '/driver',
   client: '/client/pets',
 };

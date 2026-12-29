@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { updateSession } from '@/lib/supabase/middleware';
 import { STAFF_ROLES, getRoleHome, needsOnboarding } from '@/lib/auth/roles';
 
-const PROTECTED_PREFIXES = ['/admin', '/client', '/driver', '/onboarding'];
+const PROTECTED_PREFIXES = ['/admin', '/client', '/driver', '/staff', '/onboarding'];
 
 function isProtectedPath(pathname: string) {
   return PROTECTED_PREFIXES.some(prefix => pathname === prefix || pathname.startsWith(`${prefix}/`));
@@ -65,7 +65,7 @@ export async function middleware(request: NextRequest) {
 
   // RBAC real por subruta de administración (el menú también se filtra, pero esto protege la URL).
   if (pathname.startsWith('/admin') && role) {
-    const managerOnly = ['/admin/branches', '/admin/finances', '/admin/tracking'];
+    const managerOnly = ['/admin/branches', '/admin/finances', '/admin/tracking', '/admin/hr'];
     const clinicalOnly = ['/admin/pets'];
     const adminOnly = ['/admin/promotions', '/admin/whatsapp'];
 
@@ -86,11 +86,23 @@ export async function middleware(request: NextRequest) {
     }
   }
 
+  // Veterinarios y estilistas usan su propio panel; no el dashboard administrativo.
+  if (
+    (pathname === '/admin' || pathname === '/admin/dashboard' || pathname.startsWith('/admin/dashboard/')) &&
+    ['vet', 'groomer'].includes(role ?? '')
+  ) {
+    return redirectTo(request, '/staff');
+  }
+
   if (pathname.startsWith('/client') && role !== 'client') {
     return redirectTo(request, home);
   }
 
   if (pathname.startsWith('/driver') && (!role || !['driver', 'admin'].includes(role))) {
+    return redirectTo(request, home);
+  }
+
+  if (pathname.startsWith('/staff') && (!role || !['vet', 'groomer'].includes(role))) {
     return redirectTo(request, home);
   }
 
