@@ -667,6 +667,7 @@ export interface PaymentReceipt {
   details: Record<string, unknown> | null;
   paid_at: string;
   created_at: string;
+  client_name?: string | null;
 }
 
 export interface AppointmentReview {
@@ -780,6 +781,13 @@ export interface UrgentRequest {
   created_at: string;
   updated_at: string;
 }
+
+export const WAITLIST_STATUS_LABELS: Record<WaitlistEntry['status'], string> = {
+  waiting: 'En espera',
+  notified: 'Notificado',
+  booked: 'Agendado',
+  cancelled: 'Cancelado',
+};
 
 export interface WaitlistEntry {
   id: string;

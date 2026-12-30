@@ -45,6 +45,7 @@ import type {
   RecurringRule,
   RecurringFrequency,
   UrgentRequest,
+  UrgentStatus,
   WaitlistEntry,
   NotificationPreferences,
   SharedTracking,
@@ -932,13 +933,21 @@ export async function fetchPets(): Promise<PetRecord[]> {
   return unwrap(data as PetRecord[] | null, error, []);
 }
 
-export async function fetchProducts(): Promise<ProductRecord[]> {
-  const { data, error } = await supabase()
-    .from('products')
-    .select('*')
-    .eq('is_active', true)
-    .order('name');
+export async function fetchProducts(includeInactive = false): Promise<ProductRecord[]> {
+  let query = supabase().from('products').select('*').order('name');
+  if (!includeInactive) query = query.eq('is_active', true);
+  const { data, error } = await query;
   return unwrap(data as ProductRecord[] | null, error, []);
+}
+
+export async function updateProduct(
+  productId: string,
+  patch: Partial<
+    Pick<ProductRecord, 'name' | 'description' | 'category' | 'price' | 'cost_price' | 'stock' | 'is_active'>
+  >
+): Promise<void> {
+  const { error } = await supabase().from('products').update(patch).eq('id', productId);
+  if (error) throw new Error(error.message);
 }
 
 export async function fetchPromotions(): Promise<PromotionRecord[]> {
@@ -1765,6 +1774,114 @@ export async function fetchMyWaitlist(): Promise<WaitlistEntry[]> {
 export async function cancelWaitlistEntry(id: string): Promise<void> {
   const { error } = await supabase().from('waitlist_entries').update({ status: 'cancelled' }).eq('id', id);
   if (error) throw new Error(error.message);
+}
+
+// ---------- Herramientas del panel administrativo ----------
+export async function fetchAllVaccines(): Promise<VaccineRecord[]> {
+  const { data, error } = await supabase()
+    .from('pet_vaccines')
+    .select('*')
+    .order('next_due_date', { ascending: true, nullsFirst: false });
+  const rows = unwrap(data as Record<string, unknown>[] | null, error, []);
+  return rows.map((row) => ({ ...(row as unknown as VaccineRecord), vet_name: null }));
+}
+
+export async function fetchAllDewormings(): Promise<DewormingRecord[]> {
+  const { data, error } = await supabase()
+    .from('pet_dewormings')
+    .select('*')
+    .order('next_due_date', { ascending: true, nullsFirst: false });
+  const rows = unwrap(data as Record<string, unknown>[] | null, error, []);
+  return rows.map((row) => ({ ...(row as unknown as DewormingRecord), vet_name: null }));
+}
+
+export async function sendClinicalReminder(input: {
+  petId: string;
+  kind: 'vaccine' | 'deworming' | 'prescription' | 'custom';
+  title: string;
+  body?: string | null;
+  dueAt?: string | null;
+}): Promise<string> {
+  const { data, error } = await supabase().rpc('staff_send_clinical_reminder', {
+    p_pet_id: input.petId,
+    p_kind: input.kind,
+    p_title: input.title,
+    p_body: input.body ?? null,
+    p_due_at: input.dueAt ?? null,
+  });
+  if (error) throw new Error(error.message);
+  return data as string;
+}
+
+export async function updateUrgentRequestStatus(id: string, status: UrgentStatus): Promise<void> {
+  const { error } = await supabase().rpc('staff_update_urgent_request', {
+    p_id: id,
+    p_status: status,
+  });
+  if (error) throw new Error(error.message);
+}
+
+export async function updateIncidentStatus(
+  id: string,
+  status: AppointmentIncident['status']
+): Promise<void> {
+  const { error } = await supabase().rpc('staff_update_incident', {
+    p_id: id,
+    p_status: status,
+  });
+  if (error) throw new Error(error.message);
+}
+
+export async function fetchAllWaitlistEntries(): Promise<WaitlistEntry[]> {
+  const { data, error } = await supabase()
+    .from('waitlist_entries')
+    .select('*')
+    .order('created_at', { ascending: false })
+    .limit(150);
+  return unwrap(data as WaitlistEntry[] | null, error, []);
+}
+
+export async function updateWaitlistEntryStatus(
+  id: string,
+  status: WaitlistEntry['status']
+): Promise<void> {
+  const { error } = await supabase().rpc('staff_update_waitlist_entry', {
+    p_id: id,
+    p_status: status,
+  });
+  if (error) throw new Error(error.message);
+}
+
+export async function staffCollectPayment(
+  kind: 'appointment' | 'order',
+  id: string,
+  method: 'cash' | 'card' | 'transfer' | 'online' = 'cash'
+): Promise<PaymentReceipt> {
+  const { data, error } = await supabase().rpc('staff_collect_payment', {
+    p_kind: kind,
+    p_id: id,
+    p_method: method,
+  });
+  if (error) throw new Error(error.message);
+  return data as PaymentReceipt;
+}
+
+export async function fetchAllPaymentReceipts(): Promise<PaymentReceipt[]> {
+  const { data, error } = await supabase()
+    .from('payment_receipts')
+    .select('*, profiles(full_name)')
+    .order('paid_at', { ascending: false })
+    .limit(150);
+  const rows = unwrap(data as Record<string, unknown>[] | null, error, []);
+  return rows.map((row) => {
+    const profiles = row.profiles as { full_name?: string | null } | null | undefined;
+    const rest = { ...row };
+    delete rest.profiles;
+    return {
+      ...(rest as unknown as PaymentReceipt),
+      client_name: profiles?.full_name ?? null,
+    } as PaymentReceipt;
+  });
 }
 
 // ---------- Seguimiento y carnet compartibles (público) ----------

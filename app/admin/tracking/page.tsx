@@ -186,7 +186,7 @@ function TrackingContent() {
   }, [selected?.id]);
 
   return (
-    <div className="flex flex-col lg:flex-row h-screen min-h-[650px] bg-white">
+    <div className="flex flex-col lg:flex-row h-full min-h-[650px] bg-white">
       {/* Sidebar */}
       <aside className="w-full lg:w-[400px] bg-white border-b lg:border-b-0 lg:border-r border-slate-200 flex flex-col max-h-[45vh] lg:max-h-none">
         <div className="p-4 border-b border-slate-100 flex items-center justify-between gap-2">
