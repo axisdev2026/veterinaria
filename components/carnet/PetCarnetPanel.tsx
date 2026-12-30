@@ -27,6 +27,8 @@ interface PetCarnetPanelProps {
   ownerName?: string | null;
   ownerPhone?: string | null;
   canEdit?: boolean;
+  /** Tema visual: cliente usa el lenguaje Rappi; admin conserva el panel clásico. */
+  tone?: 'client' | 'admin';
   onChanged?: () => void;
 }
 
@@ -54,6 +56,7 @@ export default function PetCarnetPanel({
   ownerName,
   ownerPhone,
   canEdit = false,
+  tone = 'admin',
   onChanged,
 }: PetCarnetPanelProps) {
   const [carnet, setCarnet] = useState<PetCarnet>({ vaccines: [], dewormings: [] });
@@ -339,7 +342,14 @@ export default function PetCarnetPanel({
   };
 
   return (
-    <Card3D interactive={false} className="bg-white border-2 border-line p-5">
+    <Card3D
+      interactive={false}
+      className={
+        tone === 'client'
+          ? 'bg-white border border-line shadow-card p-4'
+          : 'bg-white border-2 border-line p-5'
+      }
+    >
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
         <div>
           <h3 className="text-sm font-black text-ink-900 flex items-center gap-2">

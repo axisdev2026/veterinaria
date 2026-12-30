@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createClient } from '@/lib/supabase/client';
 import * as api from '@/lib/operations/api';
 import { Loader2, MessageCircle, Send, X } from 'lucide-react';
+import { hapticTap } from '@/lib/native/haptics';
 
 interface ChatTrasladoProps {
   open: boolean;
@@ -105,9 +106,9 @@ export default function ChatTraslado({
     return () => clearTimeout(t);
   }, [open]);
 
-  const enviar = async () => {
+  const enviarTexto = async (raw: string) => {
     if (!appointmentId || enviando) return;
-    const clean = texto.trim();
+    const clean = raw.trim();
     if (!clean) return;
     setEnviando(true);
     setError(null);
@@ -121,6 +122,13 @@ export default function ChatTraslado({
       setEnviando(false);
     }
   };
+
+  const enviar = async () => enviarTexto(texto);
+
+  const QUICK_REPLIES =
+    titulo.toLowerCase().includes('chofer')
+      ? ['¿Cuánto falta?', 'Estoy listo en casa', 'Llámame al llegar', 'Gracias 🐾']
+      : ['Voy en camino', 'Ya estoy en la puerta', '¿Dónde estás?', 'Gracias 🐾'];
 
   const sinMensajes = useMemo(
     () => !cargando && mensajes.length === 0,
@@ -194,6 +202,24 @@ export default function ChatTraslado({
             {error}
           </div>
         )}
+
+        {/* Respuestas rápidas */}
+        <div className="px-3 pt-2.5 pb-0 bg-white border-t border-line flex gap-2 overflow-x-auto no-scrollbar">
+          {QUICK_REPLIES.map((reply) => (
+            <button
+              key={reply}
+              type="button"
+              disabled={enviando}
+              onClick={() => {
+                void hapticTap();
+                void enviarTexto(reply);
+              }}
+              className="shrink-0 rounded-full border border-brand-200 bg-brand-50 px-3 py-2 text-[10.5px] font-black text-brand-700 active:scale-95 transition disabled:opacity-50"
+            >
+              {reply}
+            </button>
+          ))}
+        </div>
 
         <div
           className="p-3 border-t border-line bg-white flex items-end gap-2"

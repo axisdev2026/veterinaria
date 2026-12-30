@@ -120,6 +120,21 @@ export default function NotificationCenter({ variant = 'client', panelSide = 'ri
     const visual = kindVisual(item.kind, isClient);
     const Icon = visual.icon;
     const isUnread = item.source === 'notification' && !item.read_at;
+    const clientReminderLink =
+      isClient && item.source === 'reminder'
+        ? item.kind === 'vaccine'
+          ? `/client/request-service?category=vaccine${item.pet_id ? `&petId=${item.pet_id}` : ''}`
+          : item.kind === 'deworming'
+          ? `/client/request-service?category=de-worming${item.pet_id ? `&petId=${item.pet_id}` : ''}`
+          : item.kind === 'prescription'
+          ? item.pet_id
+            ? `/client/pets/${item.pet_id}`
+            : '/client/pets'
+          : item.appointment_id
+          ? `/client/tracking/${item.appointment_id}`
+          : '/client/request-service'
+        : null;
+    const targetLink = item.link || clientReminderLink;
     const inner = (
       <div
         className={`flex items-start gap-2.5 p-2.5 rounded-2xl border transition ${
@@ -143,13 +158,13 @@ export default function NotificationCenter({ variant = 'client', panelSide = 'ri
               : relativeTime(item.created_at)}
           </p>
         </div>
-        {item.link && <ExternalLink className="w-3 h-3 text-slate-300 shrink-0 mt-1" />}
+        {targetLink && <ExternalLink className="w-3 h-3 text-slate-300 shrink-0 mt-1" />}
       </div>
     );
 
-    if (item.link) {
+    if (targetLink) {
       return (
-        <Link key={item.id} href={item.link} onClick={() => handleItemClick(item)} className="block">
+        <Link key={item.id} href={targetLink} onClick={() => handleItemClick(item)} className="block">
           {inner}
         </Link>
       );

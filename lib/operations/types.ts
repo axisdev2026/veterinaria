@@ -95,6 +95,8 @@ export interface FeedAppointment {
   home_visit_km_included: number | null;
   home_visit_extra_km: number | null;
   payment_method: string;
+  payment_status?: 'pending' | 'paid' | 'refunded';
+  share_token?: string | null;
   notes: string | null;
   cancelled_reason: string | null;
   created_at: string;
@@ -118,6 +120,7 @@ export interface FeedAppointment {
   driver_photo: string | null;
   driver_vehicle: string | null;
   driver_plate: string | null;
+  driver_rating?: number | null;
   driver_lat: number | null;
   driver_lng: number | null;
   driver_heading: number | null;
@@ -145,6 +148,7 @@ export interface Branch {
   home_visit_per_km: number;
   home_visit_km_included: number;
   home_visit_cap: number;
+  delivery_fee?: number;
   created_at?: string;
 }
 
@@ -421,6 +425,7 @@ export interface PetRecord {
   photo_url: string | null;
   allergies: string[] | null;
   medical_notes: string | null;
+  share_token?: string | null;
   created_at: string;
 }
 
@@ -562,4 +567,287 @@ export interface CreateAppointmentInput {
   notes?: string | null;
   paymentMethod?: string;
   assignedStaffId?: string | null;
+}
+
+
+// ---------- Experiencia completa del cliente ----------
+export type PaymentStatus = 'pending' | 'paid' | 'refunded';
+
+export interface SavedAddress {
+  id: string;
+  user_id: string;
+  label: string;
+  icon: string;
+  address: string;
+  lat: number | null;
+  lng: number | null;
+  notes: string | null;
+  is_default: boolean;
+  created_at: string;
+}
+
+export type OrderStatus =
+  | 'pending'
+  | 'confirmed'
+  | 'preparing'
+  | 'ready'
+  | 'out_for_delivery'
+  | 'delivered'
+  | 'cancelled';
+
+export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
+  pending: 'Recibido',
+  confirmed: 'Confirmado',
+  preparing: 'En preparación',
+  ready: 'Listo para recoger',
+  out_for_delivery: 'En camino',
+  delivered: 'Entregado',
+  cancelled: 'Cancelado',
+};
+
+export const ORDER_STATUS_COLORS: Record<OrderStatus, string> = {
+  pending: 'bg-amber-50 text-amber-800 border-amber-200',
+  confirmed: 'bg-blue-50 text-blue-800 border-blue-200',
+  preparing: 'bg-indigo-50 text-indigo-800 border-indigo-200',
+  ready: 'bg-cyan-50 text-cyan-800 border-cyan-200',
+  out_for_delivery: 'bg-violet-50 text-violet-800 border-violet-200',
+  delivered: 'bg-mint-50 text-mint-800 border-mint-200',
+  cancelled: 'bg-rose-50 text-rose-800 border-rose-200',
+};
+
+export interface CustomerOrderItem {
+  id: string;
+  order_id: string;
+  product_id: string | null;
+  name: string;
+  unit_price: number;
+  quantity: number;
+  has_tax: boolean;
+  tax_rate: number;
+  line_subtotal: number;
+  line_tax: number;
+  created_at: string;
+}
+
+export interface CustomerOrder {
+  id: string;
+  client_id: string;
+  branch_id: string;
+  branch_name?: string | null;
+  branch_address?: string | null;
+  status: OrderStatus;
+  fulfillment: 'pickup' | 'delivery';
+  payment_method: string;
+  payment_status: PaymentStatus;
+  subtotal: number;
+  tax_amount: number;
+  delivery_fee: number;
+  total: number;
+  address: string | null;
+  lat: number | null;
+  lng: number | null;
+  notes: string | null;
+  share_token?: string | null;
+  created_at: string;
+  updated_at: string;
+  items?: CustomerOrderItem[];
+  client_name?: string | null;
+}
+
+export interface PaymentReceipt {
+  id: string;
+  user_id: string;
+  appointment_id: string | null;
+  order_id: string | null;
+  concept: string;
+  amount: number;
+  method: string;
+  status: PaymentStatus;
+  reference: string;
+  details: Record<string, unknown> | null;
+  paid_at: string;
+  created_at: string;
+}
+
+export interface AppointmentReview {
+  id: string;
+  appointment_id: string;
+  client_id: string;
+  driver_id: string | null;
+  staff_id: string | null;
+  driver_rating: number | null;
+  service_rating: number | null;
+  comment: string | null;
+  created_at: string;
+}
+
+export interface AppointmentIncident {
+  id: string;
+  appointment_id: string;
+  client_id: string;
+  category: string;
+  description: string;
+  status: 'open' | 'in_review' | 'resolved';
+  created_at: string;
+  updated_at: string;
+}
+
+export const INCIDENT_STATUS_LABELS: Record<AppointmentIncident['status'], string> = {
+  open: 'Recibida',
+  in_review: 'En revisión',
+  resolved: 'Resuelta',
+};
+
+export interface LoyaltySummary {
+  points: number;
+  tier: 'estandar' | 'plata' | 'oro' | 'platino' | string;
+  is_prime: boolean;
+  membership_plan: string | null;
+  membership_active_until: string | null;
+  ledger: { id: string; points: number; reason: string; created_at: string }[];
+}
+
+export interface FamilyMember {
+  id: string;
+  full_name: string;
+  email: string;
+  avatar_url: string | null;
+  phone: string | null;
+}
+
+export interface MedicationReminder {
+  id: string;
+  user_id: string;
+  pet_id: string | null;
+  prescription_id: string | null;
+  medication_name: string;
+  dosage: string | null;
+  reminder_time: string;
+  start_date: string;
+  end_date: string | null;
+  active: boolean;
+  created_at: string;
+}
+
+export type RecurringFrequency = 'weekly' | 'biweekly' | 'monthly';
+
+export const RECURRING_FREQUENCY_LABELS: Record<RecurringFrequency, string> = {
+  weekly: 'Cada semana',
+  biweekly: 'Cada 2 semanas',
+  monthly: 'Cada mes',
+};
+
+export interface RecurringRule {
+  id: string;
+  client_id: string;
+  pet_id: string;
+  branch_id: string;
+  source_appointment_id: string | null;
+  service_ids: string[];
+  duration_minutes: number;
+  location_type: AppointmentLocationType;
+  address: string | null;
+  lat: number | null;
+  lng: number | null;
+  frequency: RecurringFrequency;
+  weekday: number;
+  start_time: string;
+  next_run_date: string;
+  payment_method: string;
+  notes: string | null;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export type UrgentStatus = 'open' | 'contacted' | 'resolved' | 'cancelled';
+
+export const URGENT_STATUS_LABELS: Record<UrgentStatus, string> = {
+  open: 'Recibida · esperando contacto',
+  contacted: 'En contacto',
+  resolved: 'Atendida',
+  cancelled: 'Cancelada',
+};
+
+export interface UrgentRequest {
+  id: string;
+  client_id: string;
+  pet_id: string | null;
+  branch_id: string | null;
+  symptoms: string;
+  phone: string | null;
+  status: UrgentStatus;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface WaitlistEntry {
+  id: string;
+  client_id: string;
+  pet_id: string | null;
+  branch_id: string;
+  service_id: string | null;
+  preferred_date: string | null;
+  preferred_time_start: string | null;
+  preferred_time_end: string | null;
+  notes: string | null;
+  status: 'waiting' | 'notified' | 'booked' | 'cancelled';
+  created_at: string;
+}
+
+export interface NotificationPreferences {
+  user_id: string;
+  push_enabled: boolean;
+  reminders_enabled: boolean;
+  orders_enabled: boolean;
+  promotions_enabled: boolean;
+}
+
+export interface SharedTracking {
+  id: string;
+  status: AppointmentStatus;
+  location_type: AppointmentLocationType;
+  scheduled_date: string;
+  scheduled_start_time: string;
+  scheduled_end_time: string;
+  address: string | null;
+  lat: number | null;
+  lng: number | null;
+  pet_name: string | null;
+  pet_photo: string | null;
+  species: string | null;
+  service_summary: string;
+  branch_name: string | null;
+  branch_address: string | null;
+  branch_phone: string | null;
+  branch_lat: number | null;
+  branch_lng: number | null;
+  driver_name: string | null;
+  driver_photo: string | null;
+  driver_vehicle: string | null;
+  driver_plate: string | null;
+  driver_lat: number | null;
+  driver_lng: number | null;
+  driver_heading: number | null;
+  tracking_updated_at: string | null;
+  assigned_driver_id: string | null;
+}
+
+export interface SharedPetCarnet {
+  pet: {
+    id: string;
+    name: string;
+    species: string;
+    breed: string | null;
+    birth_date: string | null;
+    age: number | null;
+    weight: number | null;
+    photo_url: string | null;
+    allergies: string[] | null;
+    medical_notes: string | null;
+    owner_first_name: string | null;
+    share_token: string;
+  };
+  vaccines: { id: string; name: string; applied_at: string; next_due_date: string | null; notes: string | null; vet_name?: string | null }[];
+  dewormings: { id: string; product_name: string; applied_at: string; next_due_date: string | null; weight_kg: number | null; notes: string | null; vet_name?: string | null }[];
 }

@@ -32,6 +32,23 @@ import type {
   StaffPayment,
   StaffScheduleRecord,
   VaccineRecord,
+  SavedAddress,
+  CustomerOrder,
+  CustomerOrderItem,
+  OrderStatus,
+  PaymentReceipt,
+  AppointmentReview,
+  AppointmentIncident,
+  LoyaltySummary,
+  FamilyMember,
+  MedicationReminder,
+  RecurringRule,
+  RecurringFrequency,
+  UrgentRequest,
+  WaitlistEntry,
+  NotificationPreferences,
+  SharedTracking,
+  SharedPetCarnet,
 } from './types';
 
 const supabase = () => createClient();
@@ -64,7 +81,7 @@ export async function fetchAppointmentsFeed(): Promise<FeedAppointment[]> {
 export async function fetchBranches(): Promise<Branch[]> {
   const { data, error } = await supabase()
     .from('branches')
-    .select('id, name, address, phone, lat, lng, manager_name, is_active, open_time, close_time, working_days, home_visit_mode, home_visit_fee, home_visit_per_km, home_visit_km_included, home_visit_cap, created_at')
+    .select('id, name, address, phone, lat, lng, manager_name, is_active, open_time, close_time, working_days, home_visit_mode, home_visit_fee, home_visit_per_km, home_visit_km_included, home_visit_cap, delivery_fee, created_at')
     .order('name');
   return unwrap(data as Branch[] | null, error, []);
 }
@@ -1221,4 +1238,567 @@ export function currentPayPeriod(frequency: PayFrequency, baseDate?: Date): { st
     return { start: iso(new Date(y, m, 1)), end: iso(new Date(y, m, 15)) };
   }
   return { start: iso(new Date(y, m, 16)), end: iso(new Date(y, m + 1, 0)) };
+}
+
+
+// ═══════════════════════════════════════════════════════════════
+// EXPERIENCIA COMPLETA DEL CLIENTE
+// ═══════════════════════════════════════════════════════════════
+
+async function requireUserId(): Promise<string> {
+  const client = supabase();
+  const {
+    data: { user },
+  } = await client.auth.getUser();
+  if (!user) throw new Error('Debes iniciar sesión.');
+  return user.id;
+}
+
+// ---------- Perfil del cliente ----------
+export async function updateMyClientProfile(patch: {
+  full_name?: string;
+  phone?: string | null;
+  address?: string | null;
+  lat?: number | null;
+  lng?: number | null;
+  avatar_url?: string | null;
+}): Promise<void> {
+  const uid = await requireUserId();
+  const { error } = await supabase().from('profiles').update(patch).eq('id', uid);
+  if (error) throw new Error(error.message);
+}
+
+// ---------- Direcciones guardadas ----------
+export async function fetchSavedAddresses(): Promise<SavedAddress[]> {
+  const { data, error } = await supabase()
+    .from('saved_addresses')
+    .select('*')
+    .order('is_default', { ascending: false })
+    .order('created_at', { ascending: true });
+  return unwrap(data as SavedAddress[] | null, error, []);
+}
+
+export async function createSavedAddress(input: {
+  label: string;
+  icon?: string;
+  address: string;
+  lat?: number | null;
+  lng?: number | null;
+  notes?: string | null;
+  is_default?: boolean;
+}): Promise<SavedAddress> {
+  const uid = await requireUserId();
+  const client = supabase();
+  const isFirst = (await fetchSavedAddresses()).length === 0;
+  const makeDefault = Boolean(input.is_default) || isFirst;
+  if (makeDefault) {
+    await client.from('saved_addresses').update({ is_default: false }).eq('user_id', uid).eq('is_default', true);
+  }
+  const { data, error } = await client
+    .from('saved_addresses')
+    .insert({
+      user_id: uid,
+      label: input.label.trim() || 'Dirección',
+      icon: input.icon || 'home',
+      address: input.address.trim(),
+      lat: input.lat ?? null,
+      lng: input.lng ?? null,
+      notes: input.notes?.trim() || null,
+      is_default: makeDefault,
+    })
+    .select('*')
+    .single();
+  if (error) throw new Error(error.message);
+  return data as SavedAddress;
+}
+
+export async function updateSavedAddress(
+  id: string,
+  patch: Partial<Pick<SavedAddress, 'label' | 'icon' | 'address' | 'lat' | 'lng' | 'notes' | 'is_default'>>
+): Promise<void> {
+  const uid = await requireUserId();
+  const client = supabase();
+  if (patch.is_default) {
+    await client.from('saved_addresses').update({ is_default: false }).eq('user_id', uid).eq('is_default', true);
+  }
+  const { error } = await client.from('saved_addresses').update(patch).eq('id', id);
+  if (error) throw new Error(error.message);
+}
+
+export async function setDefaultSavedAddress(id: string): Promise<void> {
+  const uid = await requireUserId();
+  const client = supabase();
+  await client.from('saved_addresses').update({ is_default: false }).eq('user_id', uid).eq('is_default', true);
+  const { error } = await client.from('saved_addresses').update({ is_default: true }).eq('id', id);
+  if (error) throw new Error(error.message);
+}
+
+export async function deleteSavedAddress(id: string): Promise<void> {
+  const { error } = await supabase().from('saved_addresses').delete().eq('id', id);
+  if (error) throw new Error(error.message);
+}
+
+// ---------- Pedidos de tienda ----------
+export async function createStoreOrder(input: {
+  branchId: string;
+  items: { product_id: string; quantity: number }[];
+  fulfillment: 'pickup' | 'delivery';
+  paymentMethod: string;
+  address?: string | null;
+  lat?: number | null;
+  lng?: number | null;
+  notes?: string | null;
+}): Promise<string> {
+  const { data, error } = await supabase().rpc('create_store_order', {
+    p_branch_id: input.branchId,
+    p_items: input.items,
+    p_fulfillment: input.fulfillment,
+    p_payment_method: input.paymentMethod,
+    p_address: input.address ?? null,
+    p_lat: input.lat ?? null,
+    p_lng: input.lng ?? null,
+    p_notes: input.notes ?? null,
+  });
+  if (error) throw new Error(error.message);
+  return data as string;
+}
+
+function mapOrderRow(row: Record<string, unknown>): CustomerOrder {
+  const branches = row.branches as { name?: string | null; address?: string | null } | null | undefined;
+  const profiles = row.profiles as { full_name?: string | null } | null | undefined;
+  const rest = { ...row };
+  delete rest.branches;
+  delete rest.profiles;
+  return {
+    ...(rest as unknown as CustomerOrder),
+    branch_name: branches?.name ?? null,
+    branch_address: branches?.address ?? null,
+    client_name: profiles?.full_name ?? null,
+  } as CustomerOrder;
+}
+
+async function attachOrderItems(orders: CustomerOrder[]): Promise<CustomerOrder[]> {
+  if (orders.length === 0) return orders;
+  const ids = orders.map((o) => o.id);
+  const { data, error } = await supabase()
+    .from('customer_order_items')
+    .select('*')
+    .in('order_id', ids)
+    .order('created_at', { ascending: true });
+  if (error) return orders;
+  const items = (data ?? []) as CustomerOrderItem[];
+  return orders.map((o) => ({ ...o, items: items.filter((i) => i.order_id === o.id) }));
+}
+
+export async function fetchMyOrders(): Promise<CustomerOrder[]> {
+  const { data, error } = await supabase()
+    .from('customer_orders')
+    .select('*, branches(name, address)')
+    .order('created_at', { ascending: false })
+    .limit(50);
+  const orders = unwrap(data as Record<string, unknown>[] | null, error, []).map(mapOrderRow);
+  return attachOrderItems(orders);
+}
+
+export async function fetchAllOrders(): Promise<CustomerOrder[]> {
+  const { data, error } = await supabase()
+    .from('customer_orders')
+    .select('*, branches(name, address), profiles(full_name)')
+    .order('created_at', { ascending: false })
+    .limit(100);
+  const orders = unwrap(data as Record<string, unknown>[] | null, error, []).map(mapOrderRow);
+  return attachOrderItems(orders);
+}
+
+export async function cancelStoreOrder(orderId: string): Promise<void> {
+  const { error } = await supabase().rpc('cancel_store_order', { p_order_id: orderId });
+  if (error) throw new Error(error.message);
+}
+
+export async function payOrder(orderId: string): Promise<PaymentReceipt> {
+  const { data, error } = await supabase().rpc('pay_order', { p_order_id: orderId });
+  if (error) throw new Error(error.message);
+  return data as PaymentReceipt;
+}
+
+export async function updateStoreOrderStatus(orderId: string, status: OrderStatus): Promise<void> {
+  const { error } = await supabase().rpc('update_store_order_status', {
+    p_order_id: orderId,
+    p_status: status,
+  });
+  if (error) throw new Error(error.message);
+}
+
+// ---------- Pagos, comprobantes y lealtad ----------
+export async function payAppointment(appointmentId: string): Promise<PaymentReceipt> {
+  const { data, error } = await supabase().rpc('pay_appointment', {
+    p_appointment_id: appointmentId,
+  });
+  if (error) throw new Error(error.message);
+  return data as PaymentReceipt;
+}
+
+export async function fetchPaymentReceipts(): Promise<PaymentReceipt[]> {
+  const { data, error } = await supabase()
+    .from('payment_receipts')
+    .select('*')
+    .order('paid_at', { ascending: false })
+    .limit(100);
+  return unwrap(data as PaymentReceipt[] | null, error, []);
+}
+
+export async function fetchMyLoyalty(): Promise<LoyaltySummary> {
+  const { data, error } = await supabase().rpc('get_my_loyalty');
+  if (error) throw new Error(error.message);
+  return data as LoyaltySummary;
+}
+
+export async function activateMembership(): Promise<{ receipt: PaymentReceipt; active_until: string }> {
+  const { data, error } = await supabase().rpc('activate_membership', { p_plan: 'prime' });
+  if (error) throw new Error(error.message);
+  return data as { receipt: PaymentReceipt; active_until: string };
+}
+
+// ---------- Calificaciones e incidencias ----------
+export async function fetchAppointmentReview(appointmentId: string): Promise<AppointmentReview | null> {
+  const { data, error } = await supabase()
+    .from('appointment_reviews')
+    .select('*')
+    .eq('appointment_id', appointmentId)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  return (data as AppointmentReview | null) ?? null;
+}
+
+export async function submitAppointmentReview(input: {
+  appointmentId: string;
+  driverRating?: number | null;
+  serviceRating?: number | null;
+  comment?: string | null;
+}): Promise<AppointmentReview> {
+  const { data, error } = await supabase().rpc('submit_appointment_review', {
+    p_appointment_id: input.appointmentId,
+    p_driver_rating: input.driverRating ?? null,
+    p_service_rating: input.serviceRating ?? null,
+    p_comment: input.comment?.trim() || null,
+  });
+  if (error) throw new Error(error.message);
+  return data as AppointmentReview;
+}
+
+export async function fetchAppointmentIncidents(appointmentId: string): Promise<AppointmentIncident[]> {
+  const { data, error } = await supabase()
+    .from('appointment_incidents')
+    .select('*')
+    .eq('appointment_id', appointmentId)
+    .order('created_at', { ascending: false });
+  return unwrap(data as AppointmentIncident[] | null, error, []);
+}
+
+/** Incidencias de todas las citas para el panel administrativo. */
+export async function fetchAllAppointmentIncidents(): Promise<AppointmentIncident[]> {
+  const { data, error } = await supabase()
+    .from('appointment_incidents')
+    .select('*')
+    .order('created_at', { ascending: false })
+    .limit(100);
+  return unwrap(data as AppointmentIncident[] | null, error, []);
+}
+
+export async function createAppointmentIncident(input: {
+  appointmentId: string;
+  category: string;
+  description: string;
+}): Promise<string> {
+  const { data, error } = await supabase().rpc('create_appointment_incident', {
+    p_appointment_id: input.appointmentId,
+    p_category: input.category,
+    p_description: input.description,
+  });
+  if (error) throw new Error(error.message);
+  return data as string;
+}
+
+// ---------- Notificaciones en dispositivo ----------
+export async function fetchNotificationPreferences(): Promise<NotificationPreferences> {
+  const uid = await requireUserId();
+  const { data, error } = await supabase()
+    .from('notification_preferences')
+    .select('*')
+    .eq('user_id', uid)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (data) return data as NotificationPreferences;
+  return {
+    user_id: uid,
+    push_enabled: true,
+    reminders_enabled: true,
+    orders_enabled: true,
+    promotions_enabled: false,
+  };
+}
+
+export async function saveNotificationPreferences(
+  patch: Partial<Omit<NotificationPreferences, 'user_id'>>
+): Promise<NotificationPreferences> {
+  const uid = await requireUserId();
+  const current = await fetchNotificationPreferences();
+  const next = { ...current, ...patch, user_id: uid };
+  const { data, error } = await supabase()
+    .from('notification_preferences')
+    .upsert(next, { onConflict: 'user_id' })
+    .select('*')
+    .single();
+  if (error) throw new Error(error.message);
+  return data as NotificationPreferences;
+}
+
+export async function registerPushToken(input: {
+  token: string;
+  platform: string;
+  device_label?: string | null;
+}): Promise<void> {
+  const uid = await requireUserId();
+  const { error } = await supabase()
+    .from('push_tokens')
+    .upsert(
+      {
+        user_id: uid,
+        token: input.token,
+        platform: input.platform,
+        device_label: input.device_label ?? null,
+      },
+      { onConflict: 'user_id,token' }
+    );
+  if (error) throw new Error(error.message);
+}
+
+export async function unregisterPushToken(token: string): Promise<void> {
+  const uid = await requireUserId();
+  const { error } = await supabase()
+    .from('push_tokens')
+    .delete()
+    .eq('user_id', uid)
+    .eq('token', token);
+  if (error) throw new Error(error.message);
+}
+
+// ---------- Modo familia ----------
+export async function fetchFamilyMembers(): Promise<FamilyMember[]> {
+  const { data, error } = await supabase().rpc('get_my_family');
+  if (error) throw new Error(error.message);
+  return Array.isArray(data) ? (data as FamilyMember[]) : [];
+}
+
+export async function addFamilyMember(email: string): Promise<FamilyMember> {
+  const { data, error } = await supabase().rpc('add_family_member', { p_email: email.trim() });
+  if (error) throw new Error(error.message);
+  return data as FamilyMember;
+}
+
+export async function removeFamilyMember(memberId: string): Promise<void> {
+  const { error } = await supabase().rpc('remove_family_member', { p_member_id: memberId });
+  if (error) throw new Error(error.message);
+}
+
+// ---------- Recordatorios de medicamentos ----------
+export async function fetchMedicationReminders(petId?: string): Promise<MedicationReminder[]> {
+  let query = supabase().from('medication_reminders').select('*').order('created_at', { ascending: false });
+  if (petId) query = query.eq('pet_id', petId);
+  const { data, error } = await query;
+  return unwrap(data as MedicationReminder[] | null, error, []);
+}
+
+export async function createMedicationReminder(input: {
+  petId: string | null;
+  prescriptionId?: string | null;
+  medicationName: string;
+  dosage?: string | null;
+  reminderTime: string;
+  startDate: string;
+  endDate?: string | null;
+}): Promise<MedicationReminder> {
+  const uid = await requireUserId();
+  const { data, error } = await supabase()
+    .from('medication_reminders')
+    .insert({
+      user_id: uid,
+      pet_id: input.petId,
+      prescription_id: input.prescriptionId ?? null,
+      medication_name: input.medicationName,
+      dosage: input.dosage ?? null,
+      reminder_time: input.reminderTime,
+      start_date: input.startDate,
+      end_date: input.endDate ?? null,
+      active: true,
+    })
+    .select('*')
+    .single();
+  if (error) throw new Error(error.message);
+  return data as MedicationReminder;
+}
+
+export async function updateMedicationReminder(
+  id: string,
+  patch: Partial<Pick<MedicationReminder, 'reminder_time' | 'active' | 'end_date'>>
+): Promise<void> {
+  const { error } = await supabase().from('medication_reminders').update(patch).eq('id', id);
+  if (error) throw new Error(error.message);
+}
+
+export async function deleteMedicationReminder(id: string): Promise<void> {
+  const { error } = await supabase().from('medication_reminders').delete().eq('id', id);
+  if (error) throw new Error(error.message);
+}
+
+// ---------- Citas recurrentes ----------
+export async function createRecurringFromAppointment(
+  appointmentId: string,
+  frequency: RecurringFrequency
+): Promise<string> {
+  const { data, error } = await supabase().rpc('create_recurring_from_appointment', {
+    p_appointment_id: appointmentId,
+    p_frequency: frequency,
+  });
+  if (error) throw new Error(error.message);
+  return data as string;
+}
+
+export async function fetchRecurringRules(): Promise<RecurringRule[]> {
+  const { data, error } = await supabase()
+    .from('recurring_appointments')
+    .select('*')
+    .order('next_run_date', { ascending: true });
+  return unwrap(data as RecurringRule[] | null, error, []);
+}
+
+export async function setRecurringActive(id: string, isActive: boolean): Promise<void> {
+  const { error } = await supabase().from('recurring_appointments').update({ is_active: isActive }).eq('id', id);
+  if (error) throw new Error(error.message);
+}
+
+export async function deleteRecurringRule(id: string): Promise<void> {
+  const { error } = await supabase().from('recurring_appointments').delete().eq('id', id);
+  if (error) throw new Error(error.message);
+}
+
+export async function processMyRecurringAppointments(): Promise<{ created: number }> {
+  const { data, error } = await supabase().rpc('process_my_recurring_appointments');
+  if (error) throw new Error(error.message);
+  const raw = (data ?? {}) as { created?: number };
+  return { created: Number(raw.created ?? 0) };
+}
+
+// ---------- Urgencias 24h ----------
+export async function createUrgentRequest(input: {
+  petId?: string | null;
+  branchId?: string | null;
+  symptoms: string;
+  phone?: string | null;
+}): Promise<string> {
+  const { data, error } = await supabase().rpc('create_urgent_request', {
+    p_pet_id: input.petId ?? null,
+    p_branch_id: input.branchId ?? null,
+    p_symptoms: input.symptoms,
+    p_phone: input.phone ?? null,
+  });
+  if (error) throw new Error(error.message);
+  return data as string;
+}
+
+export async function fetchMyUrgentRequests(): Promise<UrgentRequest[]> {
+  const { data, error } = await supabase()
+    .from('urgent_requests')
+    .select('*')
+    .order('created_at', { ascending: false })
+    .limit(20);
+  return unwrap(data as UrgentRequest[] | null, error, []);
+}
+
+/** Listado de urgencias para el panel administrativo (RLS permite staff). */
+export async function fetchAllUrgentRequests(): Promise<UrgentRequest[]> {
+  const { data, error } = await supabase()
+    .from('urgent_requests')
+    .select('*')
+    .order('created_at', { ascending: false })
+    .limit(100);
+  return unwrap(data as UrgentRequest[] | null, error, []);
+}
+
+export async function cancelUrgentRequest(id: string): Promise<void> {
+  const { error } = await supabase().from('urgent_requests').update({ status: 'cancelled' }).eq('id', id);
+  if (error) throw new Error(error.message);
+}
+
+// ---------- Lista de espera ----------
+export async function joinWaitlist(input: {
+  branchId: string;
+  petId?: string | null;
+  serviceId?: string | null;
+  preferredDate?: string | null;
+  preferredTimeStart?: string | null;
+  preferredTimeEnd?: string | null;
+  notes?: string | null;
+}): Promise<string> {
+  const { data, error } = await supabase().rpc('join_waitlist', {
+    p_branch_id: input.branchId,
+    p_pet_id: input.petId ?? null,
+    p_service_id: input.serviceId ?? null,
+    p_preferred_date: input.preferredDate ?? null,
+    p_preferred_time_start: input.preferredTimeStart ?? null,
+    p_preferred_time_end: input.preferredTimeEnd ?? null,
+    p_notes: input.notes?.trim() || null,
+  });
+  if (error) throw new Error(error.message);
+  return data as string;
+}
+
+export async function fetchMyWaitlist(): Promise<WaitlistEntry[]> {
+  const { data, error } = await supabase()
+    .from('waitlist_entries')
+    .select('*')
+    .order('created_at', { ascending: false })
+    .limit(30);
+  return unwrap(data as WaitlistEntry[] | null, error, []);
+}
+
+export async function cancelWaitlistEntry(id: string): Promise<void> {
+  const { error } = await supabase().from('waitlist_entries').update({ status: 'cancelled' }).eq('id', id);
+  if (error) throw new Error(error.message);
+}
+
+// ---------- Seguimiento y carnet compartibles (público) ----------
+export async function fetchSharedTracking(token: string): Promise<SharedTracking | null> {
+  const { data, error } = await supabase().rpc('get_shared_tracking', { p_token: token });
+  if (error) throw new Error(error.message);
+  return (data as SharedTracking | null) ?? null;
+}
+
+export async function fetchSharedPetCarnet(token: string): Promise<SharedPetCarnet | null> {
+  const { data, error } = await supabase().rpc('get_shared_pet_carnet', { p_token: token });
+  if (error) throw new Error(error.message);
+  return (data as SharedPetCarnet | null) ?? null;
+}
+
+export async function fetchPetById(petId: string): Promise<PetRecord | null> {
+  const { data, error } = await supabase().from('pets').select('*').eq('id', petId).maybeSingle();
+  if (error) throw new Error(error.message);
+  return (data as PetRecord | null) ?? null;
+}
+
+export async function updatePetProfile(
+  petId: string,
+  patch: Partial<Pick<PetRecord, 'name' | 'breed' | 'age' | 'birth_date' | 'weight' | 'height_cm' | 'allergies' | 'medical_notes' | 'photo_url'>>
+): Promise<void> {
+  const { error } = await supabase().from('pets').update(patch).eq('id', petId);
+  if (error) throw new Error(error.message);
+}
+
+export async function ensureShareTokens(petId?: string): Promise<void> {
+  // Los share_token se generan por defecto en la base; esta función asegura
+  // que las mascotas creadas antes de la migración tengan uno.
+  if (petId) {
+    const { error } = await supabase().from('pets').update({}).eq('id', petId);
+    if (error) throw new Error(error.message);
+  }
 }

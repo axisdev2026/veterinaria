@@ -18,8 +18,16 @@ import {
   roundMoney,
   type HomeVisitDistanceSource,
 } from '@/lib/operations/homeVisit';
-import type { PetRecord } from '@/lib/operations/types';
+import {
+  SERVICE_CATEGORY_LABELS,
+  type PetRecord,
+  type RecurringFrequency,
+  type SavedAddress,
+  type WaitlistEntry,
+} from '@/lib/operations/types';
 import BuscadorDireccionMaps, { DireccionCompleta } from '@/components/mapa/BuscadorDireccionMaps';
+import { useToast } from '@/components/ui/client/Toast';
+import { hapticSuccess } from '@/lib/native/haptics';
 import {
   ArrowLeft,
   ArrowRight,
@@ -38,6 +46,11 @@ import {
   CreditCard,
   Wallet,
   AlertCircle,
+  Repeat,
+  BellPlus,
+  Siren,
+  Bookmark,
+  X,
 } from 'lucide-react';
 
 function addMinutesToTime(time: string, minutes: number): string {
@@ -56,24 +69,51 @@ function todayISO(): string {
   return `${yyyy}-${mm}-${dd}`;
 }
 
+interface BookingMemory {
+  petId?: string;
+  branchId?: string;
+  paymentMethod?: 'cash' | 'card' | 'online';
+  locationType?: 'home_visit' | 'clinic';
+}
+
+function readMemory(): BookingMemory {
+  if (typeof window === 'undefined') return {};
+  try {
+    const raw = window.localStorage.getItem('vet3d:lastBooking');
+    return raw ? (JSON.parse(raw) as BookingMemory) : {};
+  } catch {
+    return {};
+  }
+}
+
 function RequestServiceContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const toast = useToast();
   const { profile, branches, services, staff, catalogLoading, createNewAppointment } = useOperations();
+
+  const urlService = searchParams.get('service');
+  const urlCategory = searchParams.get('category');
+  const initialCategory =
+    urlCategory || (urlService === 'grooming' ? 'grooming' : urlService === 'vaccine' ? 'vaccine' : 'all');
 
   const [step, setStep] = useState(1);
   const [pets, setPets] = useState<PetRecord[]>([]);
   const [loadingPets, setLoadingPets] = useState(true);
+  const [savedAddresses, setSavedAddresses] = useState<SavedAddress[]>([]);
+  const [waitlist, setWaitlist] = useState<WaitlistEntry[]>([]);
+  const memory = useMemo(() => readMemory(), []);
 
   const [selectedPetId, setSelectedPetId] = useState<string | null>(null);
-  const [locationType, setLocationType] = useState<'home_visit' | 'clinic'>(() => {
-    const svc = searchParams.get('service');
-    return svc === 'home_visit' ? 'home_visit' : 'clinic';
-  });
+  const [locationType, setLocationType] = useState<'home_visit' | 'clinic'>(
+    urlService === 'home_visit' || memory.locationType === 'home_visit' ? 'home_visit' : 'clinic'
+  );
   const [branchId, setBranchId] = useState<string>('');
   const [addressInfo, setAddressInfo] = useState<DireccionCompleta>(() => ({
     formatted_address: '',
   }));
+  const [selectedAddressId, setSelectedAddressId] = useState<string | null>(null);
+  const [categoryFilter, setCategoryFilter] = useState<string>(initialCategory);
   const [selectedServices, setSelectedServices] = useState<string[]>([]);
   const [selectedDate, setSelectedDate] = useState(todayISO());
   const [selectedTime, setSelectedTime] = useState('');
@@ -82,9 +122,11 @@ function RequestServiceContent() {
   const [slotsError, setSlotsError] = useState<string | null>(null);
   const [slotsVersion, setSlotsVersion] = useState(0);
   const [selectedVetId, setSelectedVetId] = useState<string>('');
-  const [paymentMethod, setPaymentMethod] = useState<'cash' | 'card' | 'online'>('cash');
+  const [paymentMethod, setPaymentMethod] = useState<'cash' | 'card' | 'online'>(memory.paymentMethod ?? 'cash');
   const [notes, setNotes] = useState('');
+  const [recurring, setRecurring] = useState<RecurringFrequency | ''>('');
   const [submitting, setSubmitting] = useState(false);
+  const [waitlistSaving, setWaitlistSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [homeDistance, setHomeDistance] = useState<{
     km: number | null;
@@ -96,18 +138,26 @@ function RequestServiceContent() {
     let active = true;
     (async () => {
       try {
-        const p = await api.fetchPets();
+        const [p, addresses, wait] = await Promise.all([
+          api.fetchPets(),
+          api.fetchSavedAddresses().catch(() => [] as SavedAddress[]),
+          api.fetchMyWaitlist().catch(() => [] as WaitlistEntry[]),
+        ]);
         if (!active) return;
         setPets(p);
+        setSavedAddresses(addresses);
+        setWaitlist(wait.filter((w) => w.status === 'waiting' || w.status === 'notified'));
         const fromUrl = searchParams.get('petId');
+        const remembered = memory.petId;
         if (fromUrl && p.some((pet) => pet.id === fromUrl)) {
           setSelectedPetId(fromUrl);
-          setStep(2);
+        } else if (remembered && p.some((pet) => pet.id === remembered)) {
+          setSelectedPetId(remembered);
         } else if (p.length === 1) {
           setSelectedPetId(p[0].id);
         }
       } catch (err) {
-        if (active) setError(err instanceof Error ? err.message : 'No se pudieron cargar tus mascotas.');
+        if (active) setError(err instanceof Error ? err.message : 'No se pudieron cargar tus datos.');
       } finally {
         if (active) setLoadingPets(false);
       }
@@ -115,14 +165,17 @@ function RequestServiceContent() {
     return () => {
       active = false;
     };
-  }, [searchParams]);
+  }, [searchParams, memory.petId]);
 
   useEffect(() => {
-    if (branches.length > 0 && !branchId) setBranchId(branches[0].id);
-  }, [branches, branchId]);
+    if (branches.length > 0 && !branchId) {
+      const remembered = branches.find((b) => b.id === memory.branchId);
+      setBranchId(remembered?.id ?? branches[0].id);
+    }
+  }, [branches, branchId, memory.branchId]);
 
   useEffect(() => {
-    if (profile?.address && !addressInfo.formatted_address) {
+    if (!addressInfo.formatted_address && profile?.address) {
       setAddressInfo({
         formatted_address: profile.address,
         lat: profile.lat ?? undefined,
@@ -131,10 +184,33 @@ function RequestServiceContent() {
     }
   }, [profile, addressInfo.formatted_address]);
 
+  useEffect(() => {
+    if (!selectedAddressId && savedAddresses.length > 0 && !addressInfo.formatted_address) {
+      const def = savedAddresses.find((a) => a.is_default) ?? savedAddresses[0];
+      setSelectedAddressId(def.id);
+      setAddressInfo({
+        formatted_address: def.address,
+        lat: def.lat ?? undefined,
+        lng: def.lng ?? undefined,
+      });
+    }
+  }, [savedAddresses, selectedAddressId, addressInfo.formatted_address]);
+
   const selectedPet = pets.find((p) => p.id === selectedPetId) ?? null;
   const selectedBranch = branches.find((b) => b.id === branchId) ?? null;
   const vets = staff.filter((s) => s.role === 'vet');
   const selectedVet = vets.find((v) => v.id === selectedVetId) ?? null;
+
+  const categories = useMemo(() => {
+    const set = new Set<string>();
+    services.forEach((s) => set.add(s.category));
+    return Array.from(set);
+  }, [services]);
+
+  const visibleServices = useMemo(
+    () => (categoryFilter === 'all' ? services : services.filter((s) => s.category === categoryFilter)),
+    [services, categoryFilter]
+  );
 
   const chosenServices = useMemo(
     () => services.filter((s) => selectedServices.includes(s.id)),
@@ -146,7 +222,7 @@ function RequestServiceContent() {
     (sum, s) => sum + (s.has_tax ? Number(s.base_price) * (Number(s.tax_rate) / 100) : 0),
     0
   );
-  // Distancia real de manejo (OSRM) con respaldo en línea recta + 30%, igual que BOXEE.
+
   useEffect(() => {
     if (locationType !== 'home_visit' || !selectedBranch) {
       setHomeDistance({ km: null, source: null, loading: false });
@@ -182,7 +258,6 @@ function RequestServiceContent() {
     addressInfo.lng,
   ]);
 
-  // Tarifa de domicilio configurada por la clínica (fija o por distancia tipo BOXEE).
   const homeVisit = useMemo(
     () => calculateHomeVisit(selectedBranch, homeDistance.km),
     [selectedBranch, homeDistance.km]
@@ -201,9 +276,9 @@ function RequestServiceContent() {
     );
   };
 
-  // Horarios disponibles reales según sucursal, fecha, duración, veterinario y citas existentes
+  // Horarios disponibles reales según sucursal, fecha, duración, veterinario y citas existentes.
   useEffect(() => {
-    if (step !== 4 || !branchId || !selectedDate) {
+    if (step !== 2 || !branchId || !selectedDate || chosenServices.length === 0) {
       setAvailableSlots([]);
       setSlotsLoading(false);
       setSlotsError(null);
@@ -237,12 +312,11 @@ function RequestServiceContent() {
     return () => {
       active = false;
     };
-  }, [step, branchId, selectedDate, totalDuration, selectedVetId, locationType, slotsVersion]);
+  }, [step, branchId, selectedDate, totalDuration, selectedVetId, locationType, chosenServices.length, slotsVersion]);
 
   const canContinue = (() => {
-    if (step === 1) return Boolean(selectedPetId);
-    if (step === 2) {
-      if (!branchId) return false;
+    if (step === 1) {
+      if (!selectedPetId || !branchId) return false;
       if (locationType === 'home_visit') {
         return Boolean(
           addressInfo.formatted_address &&
@@ -252,10 +326,46 @@ function RequestServiceContent() {
       }
       return true;
     }
-    if (step === 3) return selectedServices.length > 0;
-    if (step === 4) return Boolean(selectedDate && selectedTime && !slotsLoading);
+    if (step === 2) {
+      return selectedServices.length > 0 && Boolean(selectedDate && selectedTime && !slotsLoading);
+    }
+    if (step === 3) return Boolean(selectedPetId && branchId && selectedTime && chosenServices.length > 0);
     return false;
   })();
+
+  const handleJoinWaitlist = async () => {
+    if (!branchId || waitlistSaving) return;
+    setWaitlistSaving(true);
+    try {
+      await api.joinWaitlist({
+        branchId,
+        petId: selectedPetId,
+        serviceId: selectedServices[0] ?? null,
+        preferredDate: selectedDate,
+        preferredTimeStart: '09:00',
+        preferredTimeEnd: '18:00',
+        notes: notes.trim() || null,
+      });
+      const wait = await api.fetchMyWaitlist();
+      setWaitlist(wait.filter((w) => w.status === 'waiting' || w.status === 'notified'));
+      await hapticSuccess();
+      toast.success('Estás en la lista de espera', 'Te avisaremos cuando se libere un horario.');
+    } catch (err) {
+      toast.error('No se pudo unir a la lista', err instanceof Error ? err.message : undefined);
+    } finally {
+      setWaitlistSaving(false);
+    }
+  };
+
+  const handleCancelWaitlist = async (id: string) => {
+    try {
+      await api.cancelWaitlistEntry(id);
+      setWaitlist((prev) => prev.filter((w) => w.id !== id));
+      toast.info('Solicitud de lista de espera cancelada');
+    } catch (err) {
+      toast.error('No se pudo cancelar', err instanceof Error ? err.message : undefined);
+    }
+  };
 
   const handleSubmit = async () => {
     if (!selectedPetId || !branchId || selectedServices.length === 0 || !selectedTime) return;
@@ -281,6 +391,28 @@ function RequestServiceContent() {
         paymentMethod,
         assignedStaffId: selectedVetId || null,
       });
+      if (recurring) {
+        try {
+          await api.createRecurringFromAppointment(appointmentId, recurring);
+          toast.success('Cita recurrente activada', 'Puedes pausarla desde “Citas recurrentes”.');
+        } catch {
+          toast.info('Cita creada', 'No se pudo activar la recurrencia; puedes hacerlo después.');
+        }
+      }
+      try {
+        window.localStorage.setItem(
+          'vet3d:lastBooking',
+          JSON.stringify({
+            petId: selectedPetId,
+            branchId,
+            paymentMethod,
+            locationType,
+          } satisfies BookingMemory)
+        );
+      } catch {
+        // Sin almacenamiento local.
+      }
+      await hapticSuccess();
       router.push(`/client/tracking/${appointmentId}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo crear la cita. Intenta de nuevo.');
@@ -294,7 +426,7 @@ function RequestServiceContent() {
     return (
       <div className="flex flex-col items-center justify-center py-24 gap-3 text-ink-500">
         <Loader2 className="w-7 h-7 animate-spin text-brand-500" />
-        <p className="text-xs font-black uppercase tracking-wider">Cargando catálogo...</p>
+        <p className="text-xs font-bold uppercase tracking-wider">Cargando catálogo...</p>
       </div>
     );
   }
@@ -303,7 +435,7 @@ function RequestServiceContent() {
     return (
       <Card3D interactive={false} className="bg-white border-2 border-brand-100 text-center py-10">
         <Dog className="w-10 h-10 mx-auto text-brand-400" />
-        <p className="mt-3 font-black text-ink-800">Primero registra a tu mascota</p>
+        <p className="mt-3 font-bold text-ink-800">Primero registra a tu mascota</p>
         <Link href="/onboarding" className="inline-block mt-4">
           <Button3D variant="naranja" size="sm">Registrar mascota</Button3D>
         </Link>
@@ -319,23 +451,24 @@ function RequestServiceContent() {
           <ArrowLeft className="w-4 h-4" />
         </Link>
         <div>
-          <p className="text-[10px] font-black uppercase tracking-widest text-brand-500">Nueva cita</p>
-          <h1 className="text-xl font-black text-ink-900 leading-tight tracking-tight">
-            {step === 1 && '¿Para quién es la cita?'}
-            {step === 2 && 'Modalidad y ubicación'}
-            {step === 3 && 'Elige los servicios'}
-            {step === 4 && 'Fecha, hora y pago'}
+          <p className="text-[10px] font-bold uppercase tracking-widest text-brand-500">Nueva cita</p>
+          <h1 className="text-xl font-bold text-ink-900 leading-tight tracking-tight">
+            {step === 1 && 'Mascota y ubicación'}
+            {step === 2 && 'Servicio, fecha y hora'}
+            {step === 3 && 'Confirma y elige tu pago'}
           </h1>
         </div>
       </div>
 
-      {/* Progress */}
+      {/* Progress 3 pasos */}
       <div className="flex items-center gap-1.5">
-        {[1, 2, 3, 4].map((n) => (
-          <div
-            key={n}
-            className={`h-1.5 flex-1 rounded-full transition-all ${n <= step ? 'bg-brand-500' : 'bg-ink-100'}`}
-          />
+        {[1, 2, 3].map((n) => (
+          <div key={n} className="flex-1 flex flex-col gap-1">
+            <div className={`h-1.5 rounded-full transition-all ${n <= step ? 'bg-brand-500' : 'bg-ink-100'}`} />
+            <span className={`text-[8.5px] font-bold uppercase tracking-wide ${n <= step ? 'text-brand-600' : 'text-ink-400'}`}>
+              {n === 1 ? 'Mascota' : n === 2 ? 'Horario' : 'Pago'}
+            </span>
+          </div>
         ))}
       </div>
 
@@ -345,79 +478,90 @@ function RequestServiceContent() {
         </div>
       )}
 
-      {/* Step 1: Pet */}
+      {/* Step 1: Pet + modality + branch/address */}
       {step === 1 && (
-        <div className="flex flex-col gap-2.5">
-          {pets.map((pet) => (
-            <button
-              key={pet.id}
-              onClick={() => setSelectedPetId(pet.id)}
-              className={`flex items-center gap-3 p-3 rounded-3xl border-2 text-left transition-all ${
-                selectedPetId === pet.id ? 'bg-brand-50 border-brand-500' : 'bg-white border-line'
-              }`}
-            >
-              <PetImage
-                src={pet.photo_url}
-                alt={pet.name}
-                className="w-14 h-14 rounded-2xl"
-                iconClassName="w-6 h-6 text-brand-500"
-                fallbackClassName="bg-brand-100"
-              />
-              <div className="flex-1 min-w-0">
-                <p className="font-black text-sm text-ink-900">{pet.name}</p>
-                <p className="text-[11px] font-bold text-ink-500">
-                  {api.speciesLabel(pet.species)}{pet.breed ? ` · ${pet.breed}` : ''}
-                </p>
-              </div>
-              {selectedPetId === pet.id && <CheckCircle2 className="w-5 h-5 text-brand-500" />}
-            </button>
-          ))}
-        </div>
-      )}
-
-      {/* Step 2: Modality */}
-      {step === 2 && (
         <div className="flex flex-col gap-4">
-          <div className="grid grid-cols-2 gap-2.5">
-            <button
-              onClick={() => setLocationType('clinic')}
-              className={`p-4 rounded-3xl border-2 flex flex-col items-center gap-2 text-center transition-all ${
-                locationType === 'clinic' ? 'bg-emerald-50 border-emerald-500 text-emerald-800' : 'bg-white border-line text-ink-600'
-              }`}
-            >
-              <Building2 className="w-6 h-6" />
-              <span className="text-xs font-black">En sucursal</span>
-            </button>
-            <button
-              onClick={() => setLocationType('home_visit')}
-              className={`p-4 rounded-3xl border-2 flex flex-col items-center gap-2 text-center transition-all ${
-                locationType === 'home_visit' ? 'bg-brand-50 border-brand-500 text-brand-700' : 'bg-white border-line text-ink-600'
-              }`}
-            >
-              <Home className="w-6 h-6" />
-              <span className="text-xs font-black">A domicilio</span>
-            </button>
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-wider text-ink-400 mb-2">¿Para quién es la cita?</p>
+            <div className="flex gap-2.5 overflow-x-auto pb-1 no-scrollbar">
+              {pets.map((pet) => {
+                const active = selectedPetId === pet.id;
+                return (
+                  <button
+                    key={pet.id}
+                    type="button"
+                    onClick={() => setSelectedPetId(pet.id)}
+                    className={`shrink-0 w-28 rounded-2xl p-2.5 border-2 text-left transition-all ${
+                      active ? 'bg-brand-50 border-brand-500' : 'bg-white border-line'
+                    }`}
+                  >
+                    <PetImage
+                      src={pet.photo_url}
+                      alt={pet.name}
+                      className="w-full aspect-square rounded-xl mb-1.5"
+                      iconClassName={`w-8 h-8 ${active ? 'text-brand-500' : 'text-ink-300'}`}
+                      fallbackClassName={active ? 'bg-brand-100' : 'bg-ink-50'}
+                    />
+                    <p className="font-bold text-xs text-ink-900 truncate">{pet.name}</p>
+                    <p className="text-[9px] font-bold text-ink-500 truncate">{api.speciesLabel(pet.species)}</p>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           <div>
-            <p className="text-[11px] font-black uppercase tracking-wider text-ink-400 mb-2 flex items-center gap-1.5">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-ink-400 mb-2">Modalidad</p>
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => setLocationType('clinic')}
+                className={`p-4 rounded-3xl border-2 flex flex-col items-center gap-2 text-center transition-all ${
+                  locationType === 'clinic' ? 'bg-mint-50 border-mint-500 text-mint-800' : 'bg-white border-line text-ink-600'
+                }`}
+              >
+                <Building2 className="w-6 h-6" />
+                <span className="text-xs font-bold">En sucursal</span>
+                <span className="text-[9px] font-bold text-ink-400">Tú llevas a tu mascota</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setLocationType('home_visit')}
+                className={`p-4 rounded-3xl border-2 flex flex-col items-center gap-2 text-center transition-all ${
+                  locationType === 'home_visit' ? 'bg-brand-50 border-brand-500 text-brand-700' : 'bg-white border-line text-ink-600'
+                }`}
+              >
+                <Home className="w-6 h-6" />
+                <span className="text-xs font-bold">A domicilio</span>
+                <span className="text-[9px] font-bold text-ink-400">Recogemos y regresamos</span>
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-ink-400 mb-2 flex items-center gap-1.5">
               <Building2 className="w-3.5 h-3.5" /> Sucursal
             </p>
             <div className="flex flex-col gap-2">
               {branches.map((b) => (
                 <button
                   key={b.id}
+                  type="button"
                   onClick={() => setBranchId(b.id)}
                   className={`p-3 rounded-2xl border-2 text-left transition-all ${
                     branchId === b.id ? 'bg-brand-50 border-brand-500' : 'bg-white border-line'
                   }`}
                 >
-                  <p className="font-black text-xs text-ink-900">{b.name}</p>
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="font-bold text-xs text-ink-900">{b.name}</p>
+                    {branchId === b.id && <CheckCircle2 className="w-4 h-4 text-brand-500 shrink-0" />}
+                  </div>
                   <p className="text-[10px] font-semibold text-ink-500 flex items-center gap-1 mt-0.5">
                     <MapPin className="w-3 h-3 shrink-0" /> {b.address}
                   </p>
-                  <p className="text-[10px] font-bold text-emerald-600 flex items-center gap-1 mt-1">
-                    <Clock className="w-3 h-3 shrink-0" /> Horario {api.branchHoursLabel(b)} · {b.working_days?.length ?? 0} día(s) por semana
+                  <p className="text-[10px] font-bold text-mint-600 flex items-center gap-1 mt-1">
+                    <Clock className="w-3 h-3 shrink-0" /> {api.branchHoursLabel(b)}
+                    {b.working_days?.length ? ` · ${b.working_days.length} día(s) por semana` : ''}
                   </p>
                 </button>
               ))}
@@ -426,9 +570,38 @@ function RequestServiceContent() {
 
           {locationType === 'home_visit' && (
             <div className="bg-white rounded-3xl p-3 border-2 border-line">
+              {savedAddresses.length > 0 && (
+                <div className="flex gap-2 overflow-x-auto pb-2 no-scrollbar">
+                  {savedAddresses.map((addr) => (
+                    <button
+                      key={addr.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedAddressId(addr.id);
+                        setAddressInfo({
+                          formatted_address: addr.address,
+                          lat: addr.lat ?? undefined,
+                          lng: addr.lng ?? undefined,
+                        });
+                      }}
+                      className={`shrink-0 flex items-center gap-1.5 rounded-full border px-3 py-2 text-[10px] font-bold transition ${
+                        selectedAddressId === addr.id
+                          ? 'bg-brand-500 border-brand-500 text-white'
+                          : 'bg-white border-line text-ink-600'
+                      }`}
+                    >
+                      <Bookmark className="w-3 h-3" />
+                      {addr.label}
+                    </button>
+                  ))}
+                </div>
+              )}
               <BuscadorDireccionMaps
                 valor={addressInfo}
-                onChange={setAddressInfo}
+                onChange={(value) => {
+                  setSelectedAddressId(null);
+                  setAddressInfo(value);
+                }}
                 centroInicial={
                   selectedBranch?.lat && selectedBranch?.lng
                     ? { lat: selectedBranch.lat, lng: selectedBranch.lng }
@@ -437,12 +610,10 @@ function RequestServiceContent() {
                 label="Dirección donde recogeremos a tu mascota"
                 alturaMapa={220}
               />
-              {locationType === 'home_visit' && (
-                <p className="text-[10px] font-bold text-ink-500 mt-2 flex items-center gap-1">
-                  <Navigation className="w-3 h-3" /> Busca tu dirección o toca el mapa para fijar el pin exacto.
-                </p>
-              )}
-              {locationType === 'home_visit' && selectedBranch && (
+              <p className="text-[10px] font-bold text-ink-500 mt-2 flex items-center gap-1">
+                <Navigation className="w-3 h-3" /> Busca tu dirección o toca el mapa para fijar el pin exacto.
+              </p>
+              {selectedBranch && (
                 <div className="mt-3 bg-brand-50 border border-brand-100 rounded-2xl p-3 text-[10px] font-bold text-ink-600 flex flex-col gap-1">
                   {!selectedBranchHasHomeRates ? (
                     <span>Esta sucursal no tiene cargo por visita a domicilio configurado.</span>
@@ -454,9 +625,7 @@ function RequestServiceContent() {
                       </span>
                       <span className="flex justify-between gap-2 pt-1 border-t border-brand-100 text-xs">
                         <span>Cargo por domicilio + IVA</span>
-                        <span className="text-brand-700 font-black">
-                          {api.formatMoney(homeFee + homeFeeTax)}
-                        </span>
+                        <span className="text-brand-700 font-bold">{api.formatMoney(homeFee + homeFeeTax)}</span>
                       </span>
                     </>
                   ) : (
@@ -467,34 +636,19 @@ function RequestServiceContent() {
                       </span>
                       {homeDistance.km !== null && (
                         <span className="flex justify-between gap-2">
-                          <span>
-                            Distancia {homeDistance.source === 'osrm' ? 'en ruta' : 'estimada'}
-                            {homeDistance.loading ? '…' : ''}
-                          </span>
+                          <span>Distancia {homeDistance.source === 'osrm' ? 'en ruta' : 'estimada'}{homeDistance.loading ? '…' : ''}</span>
                           <span className="text-ink-900">{homeDistance.km.toFixed(2)} km</span>
                         </span>
                       )}
                       {homeVisit.extraKm > 0 && (
                         <span className="flex justify-between gap-2">
-                          <span>
-                            {homeVisit.extraKm} km extra × {api.formatMoney(homeVisit.perExtraKm)}
-                          </span>
-                          <span className="text-ink-900">
-                            {api.formatMoney(homeVisit.extraKm * homeVisit.perExtraKm)}
-                          </span>
-                        </span>
-                      )}
-                      {homeVisit.capped && homeVisit.cap > 0 && (
-                        <span className="flex justify-between gap-2 text-emerald-700">
-                          <span>Tope máximo aplicado</span>
-                          <span>{api.formatMoney(homeVisit.cap)}</span>
+                          <span>{homeVisit.extraKm} km extra × {api.formatMoney(homeVisit.perExtraKm)}</span>
+                          <span className="text-ink-900">{api.formatMoney(homeVisit.extraKm * homeVisit.perExtraKm)}</span>
                         </span>
                       )}
                       <span className="flex justify-between gap-2 pt-1 border-t border-brand-100 text-xs">
                         <span>Cargo por domicilio + IVA</span>
-                        <span className="text-brand-700 font-black">
-                          {api.formatMoney(homeFee + homeFeeTax)}
-                        </span>
+                        <span className="text-brand-700 font-bold">{api.formatMoney(homeFee + homeFeeTax)}</span>
                       </span>
                     </>
                   )}
@@ -502,162 +656,236 @@ function RequestServiceContent() {
               )}
             </div>
           )}
-        </div>
-      )}
 
-      {/* Step 3: Services */}
-      {step === 3 && (
-        <div className="flex flex-col gap-2.5">
-          {services.length === 0 && (
-            <Card3D interactive={false} className="bg-white border-2 border-dashed border-brand-200 text-center py-8">
-              <AlertCircle className="w-8 h-8 mx-auto text-brand-300" />
-              <p className="mt-2 font-black text-sm text-ink-800">La clínica aún no ha publicado servicios</p>
-              <p className="text-[11px] font-semibold text-ink-500 mt-1">
-                Pide al personal de la veterinaria que configure el catálogo y sus precios en “Servicios y precios”.
+          {waitlist.length > 0 && (
+            <div className="rappi-card p-3.5 flex flex-col gap-2">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-amber-600 flex items-center gap-1.5">
+                <BellPlus className="w-3.5 h-3.5" /> Lista de espera
               </p>
-            </Card3D>
+              {waitlist.map((w) => {
+                const branch = branches.find((b) => b.id === w.branch_id);
+                return (
+                  <div key={w.id} className="flex items-center justify-between gap-2 bg-amber-50 border border-amber-100 rounded-2xl px-3 py-2">
+                    <div className="min-w-0">
+                      <p className="text-[11px] font-bold text-ink-800 truncate">{branch?.name || 'Sucursal'}</p>
+                      <p className="text-[9.5px] font-bold text-ink-500">
+                        {w.preferred_date ? api.formatDateShort(w.preferred_date) : 'Cualquier fecha'} · {w.status === 'notified' ? '¡Horario disponible!' : 'Esperando cupo'}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void handleCancelWaitlist(w.id)}
+                      className="w-7 h-7 rounded-lg bg-white border border-amber-200 text-amber-700 flex items-center justify-center shrink-0"
+                      title="Cancelar solicitud"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
           )}
-          {services.map((svc) => {
-            const selected = selectedServices.includes(svc.id);
-            return (
-              <button
-                key={svc.id}
-                onClick={() => toggleService(svc.id)}
-                className={`flex items-center gap-3 p-3.5 rounded-3xl border-2 text-left transition-all ${
-                  selected ? 'bg-brand-50 border-brand-500' : 'bg-white border-line'
-                }`}
-              >
-                <div className="w-11 h-11 rounded-2xl bg-ink-50 flex items-center justify-center text-xl shrink-0">
-                  {svc.icon || '🐾'}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="font-black text-sm text-ink-900">{svc.title}</p>
-                  <p className="text-[10px] font-semibold text-ink-500 line-clamp-2">{svc.description}</p>
-                  <p className="text-[10px] font-black text-brand-600 mt-1">
-                    {api.formatMoney(svc.base_price)} · {svc.duration_minutes} min
-                  </p>
-                </div>
-                <div className={`w-6 h-6 rounded-full border-2 flex items-center justify-center shrink-0 ${selected ? 'bg-brand-500 border-brand-500' : 'border-ink-300'}`}>
-                  {selected && <CheckCircle2 className="w-4 h-4 text-white" />}
-                </div>
-              </button>
-            );
-          })}
         </div>
       )}
 
-      {/* Step 4: Date, time, vet, payment */}
-      {step === 4 && (
+      {/* Step 2: Services + date/time + vet */}
+      {step === 2 && (
         <div className="flex flex-col gap-4">
           <div>
-            <label className="text-[10px] font-black uppercase tracking-wider text-ink-400 flex items-center gap-1 mb-1.5">
-              <Calendar className="w-3.5 h-3.5" /> Fecha
-            </label>
-            <input
-              type="date"
-              min={todayISO()}
-              value={selectedDate}
-              onChange={(e) => setSelectedDate(e.target.value)}
-              className="w-full rounded-2xl border-2 border-line bg-white p-3 text-xs font-black text-ink-800 outline-none focus:border-brand-400"
-            />
-          </div>
-
-          <div>
-            <div className="flex items-center justify-between gap-2 mb-1.5">
-              <label className="text-[10px] font-black uppercase tracking-wider text-ink-400 flex items-center gap-1">
-                <Clock className="w-3.5 h-3.5" /> Horarios disponibles
-              </label>
-              {selectedBranch && (
-                <span className="text-[9px] font-black text-emerald-600">
-                  {api.branchHoursLabel(selectedBranch)} · duración {totalDuration} min
-                </span>
-              )}
-            </div>
-
-            {slotsLoading ? (
-              <div className="flex items-center justify-center gap-2 bg-white border-2 border-line rounded-2xl py-5 text-ink-400">
-                <Loader2 className="w-4 h-4 animate-spin" />
-                <span className="text-[10px] font-black uppercase">Buscando horarios libres...</span>
-              </div>
-            ) : slotsError ? (
-              <div className="bg-rose-50 border border-rose-200 text-rose-700 rounded-2xl p-3 text-[11px] font-bold">
-                {slotsError}
-              </div>
-            ) : availableSlots.length === 0 ? (
-              <div className="bg-amber-50 border border-amber-200 text-amber-800 rounded-2xl p-3 text-[11px] font-bold">
-                No hay horarios disponibles para esta fecha{selectedVet ? ` con ${selectedVet.full_name}` : ''}. Prueba otro día, sucursal u otro veterinario.
-              </div>
-            ) : (
-              <div className="grid grid-cols-4 gap-2">
-                {availableSlots.map((t) => (
-                  <button
-                    key={t}
-                    type="button"
-                    onClick={() => setSelectedTime(t)}
-                    className={`py-2.5 rounded-2xl border-2 text-[11px] font-black transition ${
-                      selectedTime === t
-                        ? 'bg-brand-500 border-brand-500 text-white shadow-brand'
-                        : 'bg-white border-line text-ink-700 hover:border-brand-200'
-                    }`}
-                  >
-                    {t}
-                  </button>
-                ))}
-              </div>
-            )}
-            {selectedTime && !slotsLoading && (
-              <p className="text-[10px] font-bold text-ink-500 mt-1.5">
-                Horario elegido: <span className="text-brand-600">{selectedTime} a {addMinutesToTime(selectedTime, totalDuration)} h</span>
-              </p>
-            )}
-          </div>
-
-          <div>
-            <p className="text-[10px] font-black uppercase tracking-wider text-ink-400 flex items-center gap-1.5 mb-2">
-              <Stethoscope className="w-3.5 h-3.5" /> Médico veterinario (opcional)
-            </p>
-            {vets.length === 0 ? (
-              <div className="bg-ink-50 border border-line rounded-2xl p-3 text-[11px] font-bold text-ink-500 flex items-center gap-2">
-                <UserCircle className="w-4 h-4" /> La clínica asignará al veterinario disponible.
-              </div>
-            ) : (
-              <div className="flex gap-2 overflow-x-auto pb-1">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-ink-400 mb-2">Categorías</p>
+            <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
+              <button
+                type="button"
+                onClick={() => setCategoryFilter('all')}
+                className={`shrink-0 px-3.5 py-2 rounded-full text-[10px] font-bold border transition ${
+                  categoryFilter === 'all' ? 'bg-brand-500 text-white border-brand-500 shadow-brand' : 'bg-white text-ink-600 border-line'
+                }`}
+              >
+                Todos
+              </button>
+              {categories.map((cat) => (
                 <button
-                  onClick={() => setSelectedVetId('')}
-                  className={`shrink-0 px-3 py-2.5 rounded-2xl border-2 text-[11px] font-black transition ${
-                    selectedVetId === '' ? 'bg-brand-50 border-brand-500 text-brand-700' : 'bg-white border-line text-ink-600'
+                  key={cat}
+                  type="button"
+                  onClick={() => setCategoryFilter(cat)}
+                  className={`shrink-0 px-3.5 py-2 rounded-full text-[10px] font-bold border transition ${
+                    categoryFilter === cat ? 'bg-brand-500 text-white border-brand-500 shadow-brand' : 'bg-white text-ink-600 border-line'
                   }`}
                 >
-                  Cualquiera disponible
+                  {SERVICE_CATEGORY_LABELS[cat] ?? cat}
                 </button>
-                {vets.map((v) => (
-                  <button
-                    key={v.id}
-                    onClick={() => setSelectedVetId(v.id)}
-                    className={`shrink-0 flex items-center gap-2 px-3 py-2 rounded-2xl border-2 transition ${
-                      selectedVetId === v.id ? 'bg-brand-50 border-brand-500' : 'bg-white border-line'
-                    }`}
-                  >
-                    {v.avatar_url ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={v.avatar_url} alt={v.full_name} className="w-7 h-7 rounded-full object-cover" />
-                    ) : (
-                      <div className="w-7 h-7 rounded-full bg-brand-100 flex items-center justify-center">
-                        <Stethoscope className="w-3.5 h-3.5 text-brand-500" />
-                      </div>
-                    )}
-                    <div className="text-left">
-                      <p className="text-[11px] font-black text-ink-800">{v.full_name}</p>
-                      <p className="text-[9px] font-bold text-ink-400">{api.roleLabel(v.role)}</p>
-                    </div>
-                  </button>
-                ))}
-              </div>
-            )}
+              ))}
+            </div>
           </div>
 
+          <div className="flex flex-col gap-2.5">
+            {services.length === 0 && (
+              <Card3D interactive={false} className="bg-white border-2 border-dashed border-brand-200 text-center py-8">
+                <AlertCircle className="w-8 h-8 mx-auto text-brand-300" />
+                <p className="mt-2 font-bold text-sm text-ink-800">La clínica aún no ha publicado servicios</p>
+              </Card3D>
+            )}
+            {visibleServices.map((svc) => {
+              const selected = selectedServices.includes(svc.id);
+              return (
+                <button
+                  key={svc.id}
+                  type="button"
+                  onClick={() => toggleService(svc.id)}
+                  className={`flex items-center gap-3 p-3.5 rounded-3xl border-2 text-left transition-all ${
+                    selected ? 'bg-brand-50 border-brand-500' : 'bg-white border-line'
+                  }`}
+                >
+                  <div className="w-11 h-11 rounded-2xl bg-ink-50 flex items-center justify-center text-xl shrink-0">
+                    {svc.icon || '🐾'}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="font-bold text-sm text-ink-900">{svc.title}</p>
+                    <p className="text-[10px] font-semibold text-ink-500 line-clamp-2">{svc.description}</p>
+                    <p className="text-[10px] font-bold text-brand-600 mt-1">
+                      {api.formatMoney(svc.base_price)} · {svc.duration_minutes} min
+                      {svc.category ? ` · ${SERVICE_CATEGORY_LABELS[svc.category] ?? svc.category}` : ''}
+                    </p>
+                  </div>
+                  <div className={`w-6 h-6 rounded-full border-2 flex items-center justify-center shrink-0 ${selected ? 'bg-brand-500 border-brand-500' : 'border-ink-300'}`}>
+                    {selected && <CheckCircle2 className="w-4 h-4 text-white" />}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          {selectedServices.length > 0 && (
+            <>
+              <div>
+                <label className="text-[10px] font-bold uppercase tracking-wider text-ink-400 flex items-center gap-1 mb-1.5">
+                  <Calendar className="w-3.5 h-3.5" /> Fecha
+                </label>
+                <input
+                  type="date"
+                  min={todayISO()}
+                  value={selectedDate}
+                  onChange={(e) => setSelectedDate(e.target.value)}
+                  className="w-full rounded-2xl border-2 border-line bg-white p-3 text-xs font-bold text-ink-800 outline-none focus:border-brand-400"
+                />
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between gap-2 mb-1.5">
+                  <label className="text-[10px] font-bold uppercase tracking-wider text-ink-400 flex items-center gap-1">
+                    <Clock className="w-3.5 h-3.5" /> Horarios disponibles
+                  </label>
+                  {selectedBranch && (
+                    <span className="text-[9px] font-bold text-mint-600">
+                      {api.branchHoursLabel(selectedBranch)} · {totalDuration} min
+                    </span>
+                  )}
+                </div>
+
+                {slotsLoading ? (
+                  <div className="flex items-center justify-center gap-2 bg-white border-2 border-line rounded-2xl py-5 text-ink-400">
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span className="text-[10px] font-bold uppercase">Buscando horarios libres...</span>
+                  </div>
+                ) : slotsError ? (
+                  <div className="bg-rose-50 border border-rose-200 text-rose-700 rounded-2xl p-3 text-[11px] font-bold">
+                    {slotsError}
+                  </div>
+                ) : availableSlots.length === 0 ? (
+                  <div className="bg-amber-50 border border-amber-200 text-amber-800 rounded-2xl p-3 text-[11px] font-bold flex flex-col gap-2">
+                    <span>
+                      No hay horarios disponibles para esta fecha{selectedVet ? ` con ${selectedVet.full_name}` : ''}. Prueba otro día o únete a la lista de espera.
+                    </span>
+                    <Button3D
+                      variant="outline"
+                      size="sm"
+                      disabled={waitlistSaving}
+                      onClick={() => void handleJoinWaitlist()}
+                      icon={waitlistSaving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <BellPlus className="w-3.5 h-3.5" />}
+                    >
+                      Unirme a la lista de espera
+                    </Button3D>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-4 gap-2">
+                    {availableSlots.map((t) => (
+                      <button
+                        key={t}
+                        type="button"
+                        onClick={() => setSelectedTime(t)}
+                        className={`py-2.5 rounded-2xl border-2 text-[11px] font-bold transition ${
+                          selectedTime === t
+                            ? 'bg-brand-500 border-brand-500 text-white shadow-brand'
+                            : 'bg-white border-line text-ink-700 hover:border-brand-200'
+                        }`}
+                      >
+                        {t}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {selectedTime && !slotsLoading && (
+                  <p className="text-[10px] font-bold text-ink-500 mt-1.5">
+                    Horario elegido: <span className="text-brand-600">{selectedTime} a {addMinutesToTime(selectedTime, totalDuration)} h</span>
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-wider text-ink-400 flex items-center gap-1.5 mb-2">
+                  <Stethoscope className="w-3.5 h-3.5" /> Médico veterinario (opcional)
+                </p>
+                {vets.length === 0 ? (
+                  <div className="bg-ink-50 border border-line rounded-2xl p-3 text-[11px] font-bold text-ink-500 flex items-center gap-2">
+                    <UserCircle className="w-4 h-4" /> La clínica asignará al veterinario disponible.
+                  </div>
+                ) : (
+                  <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedVetId('')}
+                      className={`shrink-0 px-3 py-2.5 rounded-2xl border-2 text-[11px] font-bold transition ${
+                        selectedVetId === '' ? 'bg-brand-50 border-brand-500 text-brand-700' : 'bg-white border-line text-ink-600'
+                      }`}
+                    >
+                      Cualquiera disponible
+                    </button>
+                    {vets.map((v) => (
+                      <button
+                        key={v.id}
+                        type="button"
+                        onClick={() => setSelectedVetId(v.id)}
+                        className={`shrink-0 flex items-center gap-2 px-3 py-2 rounded-2xl border-2 transition ${
+                          selectedVetId === v.id ? 'bg-brand-50 border-brand-500' : 'bg-white border-line'
+                        }`}
+                      >
+                        {v.avatar_url ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={v.avatar_url} alt={v.full_name} className="w-7 h-7 rounded-full object-cover" />
+                        ) : (
+                          <div className="w-7 h-7 rounded-full bg-brand-100 flex items-center justify-center">
+                            <Stethoscope className="w-3.5 h-3.5 text-brand-500" />
+                          </div>
+                        )}
+                        <div className="text-left">
+                          <p className="text-[11px] font-bold text-ink-800">{v.full_name}</p>
+                          <p className="text-[9px] font-bold text-ink-400">{api.roleLabel(v.role)}</p>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+      )}
+
+      {/* Step 3: Confirm + payment + recurring */}
+      {step === 3 && (
+        <div className="flex flex-col gap-4">
           <div>
-            <label className="text-[10px] font-black uppercase tracking-wider text-ink-400 block mb-1.5">
+            <label className="text-[10px] font-bold uppercase tracking-wider text-ink-400 block mb-1.5">
               Notas para el equipo (opcional)
             </label>
             <textarea
@@ -670,7 +898,7 @@ function RequestServiceContent() {
           </div>
 
           <div>
-            <p className="text-[10px] font-black uppercase tracking-wider text-ink-400 flex items-center gap-1.5 mb-2">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-ink-400 flex items-center gap-1.5 mb-2">
               <Wallet className="w-3.5 h-3.5" /> Método de pago
             </p>
             <div className="grid grid-cols-3 gap-2">
@@ -681,39 +909,92 @@ function RequestServiceContent() {
               ] as const).map(({ id, label, icon: Icon }) => (
                 <button
                   key={id}
+                  type="button"
                   onClick={() => setPaymentMethod(id)}
-                  className={`p-3 rounded-2xl border-2 flex flex-col items-center gap-1 text-[10px] font-black transition ${
-                    paymentMethod === id ? 'bg-emerald-50 border-emerald-500 text-emerald-800' : 'bg-white border-line text-ink-500'
+                  className={`p-3 rounded-2xl border-2 flex flex-col items-center gap-1 text-[10px] font-bold transition ${
+                    paymentMethod === id ? 'bg-mint-50 border-mint-500 text-mint-800' : 'bg-white border-line text-ink-500'
                   }`}
                 >
                   <Icon className="w-4 h-4" /> {label}
                 </button>
               ))}
             </div>
+            {paymentMethod === 'online' && (
+              <p className="text-[10px] font-semibold text-ink-500 mt-2 bg-mint-50 border border-mint-100 rounded-xl px-3 py-2">
+                Podrás pagar en línea y descargar tu comprobante desde el seguimiento de la cita.
+              </p>
+            )}
           </div>
+
+          <div className="rappi-card p-4">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <p className="text-[11px] font-bold text-ink-900 flex items-center gap-1.5">
+                  <Repeat className="w-3.5 h-3.5 text-brand-500" /> Repetir automáticamente
+                </p>
+                <p className="text-[10px] font-semibold text-ink-500 mt-0.5">
+                  Programa esta misma cita de forma periódica.
+                </p>
+              </div>
+              <Badge3D variant="slate" className="text-[9px]">Opcional</Badge3D>
+            </div>
+            <div className="flex gap-2 mt-3">
+              {([
+                { value: '', label: 'No repetir' },
+                { value: 'weekly', label: 'Semanal' },
+                { value: 'biweekly', label: 'Quincenal' },
+                { value: 'monthly', label: 'Mensual' },
+              ] as const).map((opt) => (
+                <button
+                  key={opt.value || 'none'}
+                  type="button"
+                  onClick={() => setRecurring(opt.value as RecurringFrequency | '')}
+                  className={`flex-1 rounded-xl border px-2 py-2 text-[9.5px] font-bold transition ${
+                    recurring === opt.value ? 'bg-brand-500 border-brand-500 text-white' : 'bg-white border-line text-ink-600'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <Link
+            href="/client/urgent"
+            className="flex items-center gap-3 rounded-2xl bg-rose-50 border border-rose-100 px-3.5 py-3"
+          >
+            <span className="w-9 h-9 rounded-xl bg-white text-rose-600 flex items-center justify-center shrink-0">
+              <Siren className="w-4 h-4" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-xs font-bold text-rose-700">¿Es una urgencia?</p>
+              <p className="text-[10px] font-semibold text-rose-600">Solicita atención 24h inmediata.</p>
+            </div>
+            <ArrowRight className="w-4 h-4 text-rose-400 ml-auto shrink-0" />
+          </Link>
         </div>
       )}
 
       {/* Summary */}
       <Card3D interactive={false} className="bg-white border border-line p-4 shadow-card">
-        <p className="text-[10px] font-black uppercase tracking-widest text-brand-500 mb-2">Resumen de tu cita</p>
+        <p className="text-[10px] font-bold uppercase tracking-widest text-brand-500 mb-2">Resumen de tu cita</p>
         <div className="flex flex-col gap-1.5 text-[11px] font-bold text-ink-600">
           {selectedPet && (
             <div className="flex justify-between gap-2">
               <span>Mascota</span>
-              <span className="text-ink-900 font-black">{selectedPet.name}</span>
+              <span className="text-ink-900 font-bold">{selectedPet.name}</span>
             </div>
           )}
           <div className="flex justify-between gap-2">
             <span>Modalidad</span>
-            <span className="text-ink-900 font-black">
+            <span className="text-ink-900 font-bold">
               {locationType === 'home_visit' ? 'Visita a domicilio' : 'En sucursal'}
             </span>
           </div>
           {selectedBranch && (
             <div className="flex justify-between gap-2">
               <span>Sucursal</span>
-              <span className="text-ink-900 font-black text-right">{selectedBranch.name}</span>
+              <span className="text-ink-900 font-bold text-right">{selectedBranch.name}</span>
             </div>
           )}
           {chosenServices.length > 0 && (
@@ -726,30 +1007,16 @@ function RequestServiceContent() {
               ))}
             </div>
           )}
-          {locationType === 'home_visit' && (
+          {locationType === 'home_visit' && chosenServices.length > 0 && (
             <div className="flex flex-col gap-1 pt-1 border-t border-line">
               {homeVisit.mode === 'distance' && homeVisit.distanceKm !== null && (
                 <div className="flex justify-between gap-2">
-                  <span>
-                    Distancia {homeDistance.source === 'osrm' ? 'en ruta' : 'estimada'}
-                  </span>
+                  <span>Distancia {homeDistance.source === 'osrm' ? 'en ruta' : 'estimada'}</span>
                   <span className="text-ink-900">{homeVisit.distanceKm.toFixed(2)} km</span>
                 </div>
               )}
-              {homeVisit.mode === 'distance' && homeVisit.extraKm > 0 && (
-                <div className="flex justify-between gap-2">
-                  <span>
-                    {homeVisit.extraKm} km extra × {api.formatMoney(homeVisit.perExtraKm)}
-                  </span>
-                  <span className="text-ink-900">
-                    {api.formatMoney(homeVisit.extraKm * homeVisit.perExtraKm)}
-                  </span>
-                </div>
-              )}
               <div className="flex justify-between gap-2">
-                <span>
-                  Visita a domicilio{homeVisit.mode === 'fixed' ? ' (precio fijo)' : ' (base + km extra)'}
-                </span>
+                <span>Visita a domicilio</span>
                 <span className="text-ink-900">{api.formatMoney(homeFee)}</span>
               </div>
               {homeFeeTax > 0 && (
@@ -763,13 +1030,13 @@ function RequestServiceContent() {
           {selectedVet && (
             <div className="flex justify-between gap-2">
               <span>Veterinario</span>
-              <span className="text-ink-900 font-black">{selectedVet.full_name}</span>
+              <span className="text-ink-900 font-bold">{selectedVet.full_name}</span>
             </div>
           )}
           {selectedDate && selectedTime && (
             <div className="flex justify-between gap-2">
               <span>Fecha y hora</span>
-              <span className="text-ink-900 font-black text-right">
+              <span className="text-ink-900 font-bold text-right">
                 {api.formatDateShort(selectedDate)} · {selectedTime} h
               </span>
             </div>
@@ -782,7 +1049,7 @@ function RequestServiceContent() {
               </div>
               <div className="flex justify-between gap-2">
                 <span>Total estimado (IVA incluido)</span>
-                <span className="text-brand-600 font-black text-sm">{api.formatMoney(totalEstimated)}</span>
+                <span className="text-brand-600 font-bold text-sm">{api.formatMoney(totalEstimated)}</span>
               </div>
             </>
           )}
@@ -796,7 +1063,7 @@ function RequestServiceContent() {
             Atrás
           </Button3D>
         )}
-        {step < 4 ? (
+        {step < 3 ? (
           <Button3D
             variant="naranja"
             size="md"
@@ -822,7 +1089,7 @@ function RequestServiceContent() {
       </div>
 
       {step === 1 && (
-        <Link href="/client/pets" className="text-center text-[11px] font-black text-ink-400">
+        <Link href="/client/pets" className="text-center text-[11px] font-bold text-ink-400">
           Volver al inicio
         </Link>
       )}

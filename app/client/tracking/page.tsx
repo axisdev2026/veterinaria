@@ -28,8 +28,8 @@ export default function ClientTrackingIndexPage() {
   return (
     <div className="flex flex-col gap-4 pb-4">
       <div>
-        <p className="text-[10px] font-black uppercase tracking-widest text-brand-500">Rastreo en vivo</p>
-        <h1 className="text-2xl font-black text-ink-900 tracking-tight">Tus servicios</h1>
+        <p className="text-[10px] font-bold uppercase tracking-widest text-brand-500">Rastreo en vivo</p>
+        <h1 className="text-2xl font-bold text-ink-900 tracking-tight">Tus servicios</h1>
         <p className="text-[11px] font-semibold text-ink-500 mt-0.5">
           Sigue el estado y la ubicación de tu mascota en tiempo real.
         </p>
@@ -38,14 +38,14 @@ export default function ClientTrackingIndexPage() {
       {feedLoading ? (
         <div className="flex items-center justify-center py-16 gap-2 text-ink-400">
           <Loader2 className="w-5 h-5 animate-spin text-brand-500" />
-          <span className="text-xs font-black uppercase">Cargando...</span>
+          <span className="text-xs font-bold uppercase">Cargando...</span>
         </div>
       ) : tracked.length === 0 ? (
         <div className="rappi-card text-center py-10 px-4 border-dashed">
           <div className="w-14 h-14 mx-auto rounded-full bg-brand-50 text-brand-500 flex items-center justify-center">
             <Navigation className="w-7 h-7" />
           </div>
-          <p className="font-black text-sm text-ink-800 mt-3">No tienes citas para rastrear</p>
+          <p className="font-bold text-sm text-ink-800 mt-3">No tienes citas para rastrear</p>
           <p className="text-[11px] font-semibold text-ink-500 mt-1">
             Agenda una cita y podrás ver el recorrido del chofer.
           </p>
@@ -72,7 +72,7 @@ export default function ClientTrackingIndexPage() {
                         fallbackClassName="bg-ink-50"
                       />
                       <div className="min-w-0">
-                        <p className="font-black text-sm text-ink-900 truncate">
+                        <p className="font-bold text-sm text-ink-900 truncate">
                           {appt.pet_name} · {appt.service_summary}
                         </p>
                         <p className="text-[10px] font-bold text-ink-500 flex items-center gap-1 mt-0.5">
@@ -82,7 +82,7 @@ export default function ClientTrackingIndexPage() {
                       </div>
                     </div>
                     <span
-                      className={`shrink-0 text-[9px] font-black uppercase px-2.5 py-1 rounded-full border ${
+                      className={`shrink-0 text-[9px] font-bold uppercase px-2.5 py-1 rounded-full border ${
                         APPOINTMENT_STATUS_COLORS[appt.status]
                       }`}
                     >
@@ -97,13 +97,13 @@ export default function ClientTrackingIndexPage() {
                         ? appt.address || 'Domicilio'
                         : appt.branch_name || 'Sucursal'}
                     </span>
-                    <span className="text-[10px] font-black text-brand-600 flex items-center gap-1 shrink-0">
+                    <span className="text-[10px] font-bold text-brand-600 flex items-center gap-1 shrink-0">
                       {activo ? 'Ver rastreo' : 'Ver detalle'} <ChevronRight className="w-3.5 h-3.5" />
                     </span>
                   </div>
 
                   {appt.driver_name && (
-                    <div className="flex items-center justify-between gap-2 text-[10px] font-black text-ink-700">
+                    <div className="flex items-center justify-between gap-2 text-[10px] font-bold text-ink-700">
                       <span className="truncate">Chofer: {appt.driver_name}</span>
                       <span
                         className={`shrink-0 flex items-center gap-1 ${
