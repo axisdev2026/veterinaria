@@ -27,6 +27,7 @@ import {
 } from '@/lib/operations/types';
 import BuscadorDireccionMaps, { DireccionCompleta } from '@/components/mapa/BuscadorDireccionMaps';
 import { useToast } from '@/components/ui/client/Toast';
+import { ServiceIcon3D, type ServiceIconKind } from '@/components/ui/client/ServiceIcon3D';
 import { hapticSuccess } from '@/lib/native/haptics';
 import {
   ArrowLeft,
@@ -520,7 +521,7 @@ function RequestServiceContent() {
                   locationType === 'clinic' ? 'bg-mint-50 border-mint-500 text-mint-800' : 'bg-white border-line text-ink-600'
                 }`}
               >
-                <Building2 className="w-6 h-6" />
+                <ServiceIcon3D kind="clinic" size="sm" />
                 <span className="text-xs font-bold">En sucursal</span>
                 <span className="text-[9px] font-bold text-ink-400">Tú llevas a tu mascota</span>
               </button>
@@ -531,7 +532,7 @@ function RequestServiceContent() {
                   locationType === 'home_visit' ? 'bg-brand-50 border-brand-500 text-brand-700' : 'bg-white border-line text-ink-600'
                 }`}
               >
-                <Home className="w-6 h-6" />
+                <ServiceIcon3D kind="home_visit" size="sm" />
                 <span className="text-xs font-bold">A domicilio</span>
                 <span className="text-[9px] font-bold text-ink-400">Recogemos y regresamos</span>
               </button>
@@ -703,18 +704,29 @@ function RequestServiceContent() {
               >
                 Todos
               </button>
-              {categories.map((cat) => (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => setCategoryFilter(cat)}
-                  className={`shrink-0 px-3.5 py-2 rounded-full text-[10px] font-bold border transition ${
-                    categoryFilter === cat ? 'bg-brand-500 text-white border-brand-500 shadow-brand' : 'bg-white text-ink-600 border-line'
-                  }`}
-                >
-                  {SERVICE_CATEGORY_LABELS[cat] ?? cat}
-                </button>
-              ))}
+              {categories.map((cat) => {
+                const catIcon: ServiceIconKind =
+                  cat === 'grooming'
+                    ? 'grooming'
+                    : cat === 'vaccine'
+                    ? 'vaccine'
+                    : cat === 'de-worming'
+                    ? 'deworming'
+                    : 'clinic';
+                return (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setCategoryFilter(cat)}
+                    className={`shrink-0 inline-flex items-center gap-1.5 pl-1.5 pr-3.5 py-1.5 rounded-full text-[10px] font-bold border transition ${
+                      categoryFilter === cat ? 'bg-brand-500 text-white border-brand-500 shadow-brand' : 'bg-white text-ink-600 border-line'
+                    }`}
+                  >
+                    <ServiceIcon3D kind={catIcon} size="xs" />
+                    {SERVICE_CATEGORY_LABELS[cat] ?? cat}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -963,9 +975,7 @@ function RequestServiceContent() {
             href="/client/urgent"
             className="flex items-center gap-3 rounded-2xl bg-rose-50 border border-rose-100 px-3.5 py-3"
           >
-            <span className="w-9 h-9 rounded-xl bg-white text-rose-600 flex items-center justify-center shrink-0">
-              <Siren className="w-4 h-4" />
-            </span>
+            <ServiceIcon3D kind="urgent" size="sm" />
             <div className="min-w-0">
               <p className="text-xs font-bold text-rose-700">¿Es una urgencia?</p>
               <p className="text-[10px] font-semibold text-rose-600">Solicita atención 24h inmediata.</p>

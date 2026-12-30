@@ -7,6 +7,7 @@ import { SkeletonCard } from '@/components/ui/client/Skeleton';
 import { useToast } from '@/components/ui/client/Toast';
 import { PullToRefresh } from '@/components/ui/client/PullToRefresh';
 import { PetImage } from '@/components/ui/PetImage';
+import { ServiceIcon3D } from '@/components/ui/client/ServiceIcon3D';
 import { useOperations } from '@/lib/operations/OperationsContext';
 import * as api from '@/lib/operations/api';
 import { hapticSuccess } from '@/lib/native/haptics';
@@ -129,9 +130,7 @@ export default function ClientUrgentPage() {
         </div>
 
         <div className="rounded-3xl bg-rose-50 border border-rose-100 p-4 flex items-start gap-3">
-          <div className="w-11 h-11 rounded-2xl bg-rose-500 text-white flex items-center justify-center shrink-0 shadow">
-            <Siren className="w-5 h-5" />
-          </div>
+          <ServiceIcon3D kind="urgent" size="md" />
           <div>
             <p className="text-sm font-black text-rose-800">¿Tu mascota necesita atención ahora?</p>
             <p className="text-[11px] font-semibold text-rose-600 mt-0.5">

@@ -433,6 +433,9 @@ export async function createProduct(input: {
   price: number;
   costPrice: number | null;
   stock: number;
+  imageUrl?: string | null;
+  hasTax?: boolean;
+  taxRate?: number;
 }): Promise<ProductRecord> {
   const { data, error } = await supabase()
     .from('products')
@@ -444,6 +447,9 @@ export async function createProduct(input: {
       price: input.price,
       cost_price: input.costPrice,
       stock: input.stock,
+      image_url: input.imageUrl ?? null,
+      has_tax: input.hasTax ?? true,
+      tax_rate: input.taxRate ?? 16,
       is_active: true,
     })
     .select('*')
@@ -943,7 +949,19 @@ export async function fetchProducts(includeInactive = false): Promise<ProductRec
 export async function updateProduct(
   productId: string,
   patch: Partial<
-    Pick<ProductRecord, 'name' | 'description' | 'category' | 'price' | 'cost_price' | 'stock' | 'is_active'>
+    Pick<
+      ProductRecord,
+      | 'name'
+      | 'description'
+      | 'category'
+      | 'price'
+      | 'cost_price'
+      | 'stock'
+      | 'is_active'
+      | 'image_url'
+      | 'has_tax'
+      | 'tax_rate'
+    >
   >
 ): Promise<void> {
   const { error } = await supabase().from('products').update(patch).eq('id', productId);

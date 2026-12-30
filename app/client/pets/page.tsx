@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Button3D } from '@/components/ui/client';
 import { Badge3D } from '@/components/ui/client';
 import { PetImage } from '@/components/ui/PetImage';
+import { ServiceIcon3D, type ServiceIconKind } from '@/components/ui/client/ServiceIcon3D';
 import { SkeletonPage } from '@/components/ui/client/Skeleton';
 import { PullToRefresh } from '@/components/ui/client/PullToRefresh';
 import AddPetModal from '@/components/pets/AddPetModal';
@@ -164,30 +165,26 @@ export default function ClientPetsPage() {
     };
   };
 
-  const quickActions = [
+  const quickActions: { label: string; href: string; iconKind: ServiceIconKind }[] = [
     {
       label: 'Visita a domicilio',
       href: pets[0] ? `/client/request-service?petId=${pets[0].id}&service=home_visit` : '/client/request-service?service=home_visit',
-      icon: Home,
-      color: 'bg-brand-50 text-brand-500',
+      iconKind: 'home_visit',
     },
     {
       label: 'Cita en sucursal',
       href: pets[0] ? `/client/request-service?petId=${pets[0].id}&service=clinic` : '/client/request-service?service=clinic',
-      icon: Building2,
-      color: 'bg-mint-50 text-mint-600',
+      iconKind: 'clinic',
     },
     {
       label: 'Estética y baño',
       href: pets[0] ? `/client/request-service?petId=${pets[0].id}&service=grooming` : '/client/request-service?service=grooming',
-      icon: Scissors,
-      color: 'bg-amber-50 text-amber-600',
+      iconKind: 'grooming',
     },
     {
       label: 'Urgencia 24h',
       href: '/client/urgent',
-      icon: Siren,
-      color: 'bg-rose-50 text-rose-600',
+      iconKind: 'urgent',
     },
   ];
 
@@ -370,21 +367,16 @@ export default function ClientPetsPage() {
 
         {/* Accesos rápidos estilo categorías Rappi */}
         <div className="grid grid-cols-4 gap-2.5">
-          {quickActions.map((action) => {
-            const Icon = action.icon;
-            return (
-              <Link
-                key={action.label}
-                href={action.href}
-                className="bg-white rounded-2xl border border-line p-2.5 flex flex-col items-center gap-2 text-center shadow-card hover:border-brand-200 transition"
-              >
-                <span className={`w-10 h-10 rounded-full flex items-center justify-center ${action.color}`}>
-                  <Icon className="w-5 h-5" />
-                </span>
-                <span className="text-[9.5px] font-bold text-ink-800 leading-tight">{action.label}</span>
-              </Link>
-            );
-          })}
+          {quickActions.map((action) => (
+            <Link
+              key={action.label}
+              href={action.href}
+              className="bg-white rounded-2xl border border-line p-2.5 pb-3 flex flex-col items-center gap-2 text-center shadow-card hover:border-brand-200 hover:-translate-y-0.5 active:scale-[0.98] transition-all"
+            >
+              <ServiceIcon3D kind={action.iconKind} size="md" />
+              <span className="text-[9.5px] font-bold text-ink-800 leading-tight">{action.label}</span>
+            </Link>
+          ))}
         </div>
 
         {/* Recordatorios con acción */}

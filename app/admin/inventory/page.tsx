@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Card3D } from '@/components/ui/Card3D';
 import { Button3D } from '@/components/ui/Button3D';
@@ -8,6 +8,12 @@ import { Badge3D } from '@/components/ui/Badge3D';
 import { Input3D } from '@/components/ui/Input3D';
 import { useOperations } from '@/lib/operations/OperationsContext';
 import * as api from '@/lib/operations/api';
+import { uploadImage } from '@/lib/storage/uploadImage';
+import {
+  PREDEFINED_CATEGORIES,
+  PREDEFINED_PRODUCT_CATALOG,
+  type PredefinedCatalogItem,
+} from '@/lib/operations/catalogTemplates';
 import type { ProductRecord } from '@/lib/operations/types';
 import {
   Package,
@@ -25,6 +31,11 @@ import {
   Building2,
   ShoppingBag,
   ArrowRight,
+  Image as ImageIcon,
+  Upload,
+  Trash2,
+  BookOpen,
+  Check,
 } from 'lucide-react';
 
 const LOW_STOCK_THRESHOLD = 5;
@@ -47,6 +58,7 @@ export default function AdminInventoryPage() {
   const [showForm, setShowForm] = useState(false);
   const [saving, setSaving] = useState(false);
   const [editProduct, setEditProduct] = useState<ProductRecord | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [prodName, setProdName] = useState('');
   const [prodCategory, setProdCategory] = useState('Alimentos');
@@ -55,6 +67,16 @@ export default function AdminInventoryPage() {
   const [prodStock, setProdStock] = useState('');
   const [prodBranchId, setProdBranchId] = useState('');
   const [prodDescription, setProdDescription] = useState('');
+  const [prodImageUrl, setProdImageUrl] = useState<string | null>(null);
+  const [prodHasTax, setProdHasTax] = useState(true);
+  const [prodTaxRate, setProdTaxRate] = useState('16');
+  const [uploadingImage, setUploadingImage] = useState(false);
+
+  const [catalogOpen, setCatalogOpen] = useState(false);
+  const [catalogBranchId, setCatalogBranchId] = useState('');
+  const [catalogCategory, setCatalogCategory] = useState('all');
+  const [catalogSelected, setCatalogSelected] = useState<Record<string, boolean>>({});
+  const [addingCatalog, setAddingCatalog] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -79,7 +101,10 @@ export default function AdminInventoryPage() {
 
   const branchMap = useMemo(() => new Map(branches.map((b) => [b.id, b])), [branches]);
   const categories = useMemo(
-    () => Array.from(new Set(products.map((p) => p.category).filter(Boolean))).sort(),
+    () =>
+      Array.from(
+        new Set([...products.map((p) => p.category).filter(Boolean), ...PREDEFINED_CATEGORIES])
+      ).sort(),
     [products]
   );
 
@@ -120,7 +145,7 @@ export default function AdminInventoryPage() {
   const flash = (msg: string) => {
     setSuccess(msg);
     setError(null);
-    setTimeout(() => setSuccess(null), 3000);
+    setTimeout(() => setSuccess(null), 3500);
   };
 
   const adjustStock = async (product: ProductRecord, delta: number) => {
@@ -169,6 +194,9 @@ export default function AdminInventoryPage() {
     setProdCost('');
     setProdStock('');
     setProdDescription('');
+    setProdImageUrl(null);
+    setProdHasTax(true);
+    setProdTaxRate('16');
     if (branches.length > 0 && !prodBranchId) setProdBranchId(branches[0].id);
     setShowForm(true);
   };
@@ -182,7 +210,30 @@ export default function AdminInventoryPage() {
     setProdStock(String(product.stock));
     setProdDescription(product.description ?? '');
     setProdBranchId(product.branch_id);
+    setProdImageUrl(product.image_url ?? null);
+    setProdHasTax(product.has_tax ?? true);
+    setProdTaxRate(String(product.tax_rate ?? 16));
     setShowForm(true);
+    setError(null);
+  };
+
+  const handlePickImage = async (file: File | null | undefined) => {
+    if (!file) return;
+    if (!profile?.id) {
+      setError('No se pudo identificar al usuario para subir la imagen.');
+      return;
+    }
+    setUploadingImage(true);
+    setError(null);
+    try {
+      const url = await uploadImage({ file, userId: profile.id, kind: 'producto' });
+      setProdImageUrl(url);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo subir la imagen.');
+    } finally {
+      setUploadingImage(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -195,6 +246,7 @@ export default function AdminInventoryPage() {
     setSaving(true);
     setError(null);
     try {
+      const taxRate = prodHasTax ? Math.max(0, Number(prodTaxRate) || 0) : 0;
       if (editProduct) {
         await api.updateProduct(editProduct.id, {
           name: prodName.trim(),
@@ -203,6 +255,9 @@ export default function AdminInventoryPage() {
           cost_price: prodCost ? Number(prodCost) : null,
           stock: prodStock ? Math.max(0, Number(prodStock)) : editProduct.stock,
           description: prodDescription.trim() || null,
+          image_url: prodImageUrl,
+          has_tax: prodHasTax,
+          tax_rate: taxRate,
         });
         flash(`${prodName.trim()} actualizado.`);
       } else {
@@ -214,8 +269,11 @@ export default function AdminInventoryPage() {
           price: Number(prodPrice),
           costPrice: prodCost ? Number(prodCost) : null,
           stock: prodStock ? Math.max(0, Number(prodStock)) : 0,
+          imageUrl: prodImageUrl,
+          hasTax: prodHasTax,
+          taxRate,
         });
-        flash(`${prodName.trim()} agregado al inventario.`);
+        flash(`${prodName.trim()} agregado al inventario y publicado en la tienda.`);
       }
       setShowForm(false);
       setEditProduct(null);
@@ -224,6 +282,88 @@ export default function AdminInventoryPage() {
       setError(err instanceof Error ? err.message : 'No se pudo guardar el producto.');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const openCatalog = () => {
+    setCatalogBranchId(branchFilter || branches[0]?.id || '');
+    setCatalogCategory('all');
+    setCatalogSelected({});
+    setCatalogOpen(true);
+    setError(null);
+  };
+
+  const catalogVisible = useMemo(
+    () =>
+      PREDEFINED_PRODUCT_CATALOG.filter(
+        (item) => catalogCategory === 'all' || item.category === catalogCategory
+      ),
+    [catalogCategory]
+  );
+
+  const catalogSelectedItems = useMemo(
+    () => PREDEFINED_PRODUCT_CATALOG.filter((item) => catalogSelected[item.id]),
+    [catalogSelected]
+  );
+
+  const isCatalogItemExisting = (item: PredefinedCatalogItem) =>
+    products.some(
+      (p) =>
+        p.branch_id === catalogBranchId &&
+        p.name.trim().toLowerCase() === item.name.trim().toLowerCase()
+    );
+
+  const toggleCatalogItem = (id: string) => {
+    setCatalogSelected((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
+
+  const toggleCatalogCategory = (category: string) => {
+    const items = PREDEFINED_PRODUCT_CATALOG.filter((item) => item.category === category);
+    const allSelected = items.every((item) => catalogSelected[item.id]);
+    setCatalogSelected((prev) => {
+      const next = { ...prev };
+      items.forEach((item) => {
+        next[item.id] = !allSelected;
+      });
+      return next;
+    });
+  };
+
+  const handleAddCatalog = async () => {
+    if (addingCatalog || !catalogBranchId) return;
+    const chosen = catalogSelectedItems.filter((item) => !isCatalogItemExisting(item));
+    if (chosen.length === 0) {
+      setError('Selecciona al menos un producto que no esté ya en esa sucursal.');
+      return;
+    }
+    setAddingCatalog(true);
+    setError(null);
+    let added = 0;
+    const failures: string[] = [];
+    for (const item of chosen) {
+      try {
+        await api.createProduct({
+          branchId: catalogBranchId,
+          name: item.name,
+          description: item.description,
+          category: item.category,
+          price: item.price,
+          costPrice: item.cost,
+          stock: item.stock,
+          hasTax: true,
+          taxRate: 16,
+        });
+        added += 1;
+      } catch (err) {
+        failures.push(`${item.name}: ${err instanceof Error ? err.message : 'error'}`);
+      }
+    }
+    await load();
+    setAddingCatalog(false);
+    if (failures.length > 0) setError(`Algunos productos no se agregaron: ${failures[0]}`);
+    if (added > 0) {
+      setCatalogOpen(false);
+      flash(`${added} producto(s) del catálogo agregados y publicados en la tienda.`);
     }
   };
 
@@ -247,7 +387,7 @@ export default function AdminInventoryPage() {
             Inventario y tienda
           </h1>
           <p className="text-slate-500 text-xs md:text-sm font-semibold mt-1">
-            Stock por sucursal, alertas de reposición y productos visibles para los clientes.
+            Stock por sucursal, fotos, catálogo rápido y productos visibles para los clientes en su app.
           </p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
@@ -264,9 +404,19 @@ export default function AdminInventoryPage() {
             Actualizar
           </Button3D>
           {canEdit && (
-            <Button3D variant="blue" size="sm" onClick={openCreate} icon={<Plus className="w-4 h-4" />}>
-              Nuevo producto
-            </Button3D>
+            <>
+              <Button3D
+                variant="outline"
+                size="sm"
+                onClick={openCatalog}
+                icon={<BookOpen className="w-4 h-4" />}
+              >
+                Catálogo rápido
+              </Button3D>
+              <Button3D variant="blue" size="sm" onClick={openCreate} icon={<Plus className="w-4 h-4" />}>
+                Nuevo producto
+              </Button3D>
+            </>
           )}
         </div>
       </div>
@@ -361,14 +511,8 @@ export default function AdminInventoryPage() {
           {(
             [
               { id: 'all', label: `Todos (${products.length})` },
-              {
-                id: 'low',
-                label: `Stock bajo (${lowStock.length})`,
-              },
-              {
-                id: 'inactive',
-                label: `Ocultos (${products.filter((p) => !p.is_active).length})`,
-              },
+              { id: 'low', label: `Stock bajo (${lowStock.length})` },
+              { id: 'inactive', label: `Ocultos (${products.filter((p) => !p.is_active).length})` },
             ] as const
           ).map((opt) => (
             <button
@@ -393,7 +537,7 @@ export default function AdminInventoryPage() {
           <Package className="w-9 h-9 mx-auto text-slate-300" />
           <p className="text-sm font-black text-slate-700 mt-2">Sin productos que coincidan</p>
           <p className="text-[11px] font-semibold text-slate-400 mt-1">
-            Ajusta los filtros o agrega un producto nuevo.
+            Ajusta los filtros, agrega un producto nuevo o carga el catálogo rápido.
           </p>
         </Card3D>
       ) : (
@@ -404,8 +548,16 @@ export default function AdminInventoryPage() {
             const busy = busyId === p.id;
             return (
               <Card3D key={p.id} interactive={false} className={`bg-white p-4 flex flex-col gap-3 ${!p.is_active ? 'opacity-70' : ''}`}>
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
+                <div className="flex items-start gap-3">
+                  <div className="w-16 h-16 rounded-2xl bg-slate-100 border border-slate-200 overflow-hidden shrink-0 flex items-center justify-center">
+                    {p.image_url ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={p.image_url} alt={p.name} className="w-full h-full object-cover" />
+                    ) : (
+                      <ImageIcon className="w-6 h-6 text-slate-300" />
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 flex-wrap">
                       <p className="text-sm font-black text-slate-900 truncate">{p.name}</p>
                       <Badge3D variant="slate" className="text-[9px]">
@@ -451,7 +603,7 @@ export default function AdminInventoryPage() {
 
                 <div className="flex items-center justify-between gap-2 flex-wrap pt-2 border-t border-slate-100">
                   {canEdit ? (
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-1.5 flex-wrap">
                       <button
                         type="button"
                         disabled={busy || p.stock <= 0}
@@ -524,7 +676,7 @@ export default function AdminInventoryPage() {
         <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
           <form
             onSubmit={handleSubmit}
-            className="w-full max-w-lg bg-white rounded-3xl border border-slate-200 shadow-2xl p-5 flex flex-col gap-3 max-h-[90vh] overflow-y-auto"
+            className="w-full max-w-lg bg-white rounded-3xl border border-slate-200 shadow-2xl p-5 flex flex-col gap-3 max-h-[92vh] overflow-y-auto"
           >
             <div className="flex items-start justify-between gap-2">
               <div>
@@ -545,6 +697,62 @@ export default function AdminInventoryPage() {
               </button>
             </div>
 
+            {/* Foto del producto */}
+            <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-3">
+              <div className="w-20 h-20 rounded-2xl bg-white border border-slate-200 overflow-hidden shrink-0 flex items-center justify-center">
+                {prodImageUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={prodImageUrl} alt="Producto" className="w-full h-full object-cover" />
+                ) : (
+                  <ImageIcon className="w-7 h-7 text-slate-300" />
+                )}
+              </div>
+              <div className="flex-1 min-w-0 flex flex-col gap-2">
+                <p className="text-[11px] font-black text-slate-800">Foto del producto</p>
+                <p className="text-[10px] font-semibold text-slate-500">
+                  Se recorta en cuadro 1:1 y se muestra en la tienda de la app del cliente. JPG, PNG o WebP.
+                </p>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    className="hidden"
+                    onChange={(e) => void handlePickImage(e.target.files?.[0])}
+                  />
+                  <Button3D
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={uploadingImage}
+                    onClick={() => fileInputRef.current?.click()}
+                    icon={
+                      uploadingImage ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Upload className="w-3.5 h-3.5" />
+                      )
+                    }
+                  >
+                    {uploadingImage ? 'Subiendo...' : prodImageUrl ? 'Cambiar foto' : 'Subir foto'}
+                  </Button3D>
+                  {prodImageUrl && (
+                    <Button3D
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={uploadingImage}
+                      onClick={() => setProdImageUrl(null)}
+                      className="text-rose-600 border-rose-200"
+                      icon={<Trash2 className="w-3.5 h-3.5" />}
+                    >
+                      Quitar
+                    </Button3D>
+                  )}
+                </div>
+              </div>
+            </div>
+
             <Input3D
               label="Nombre *"
               value={prodName}
@@ -552,12 +760,20 @@ export default function AdminInventoryPage() {
               placeholder="Ej. Alimento premium 3 kg"
             />
             <div className="grid grid-cols-2 gap-3">
-              <Input3D
-                label="Categoría"
-                value={prodCategory}
-                onChange={(e) => setProdCategory(e.target.value)}
-                placeholder="Alimentos"
-              />
+              <div>
+                <Input3D
+                  label="Categoría"
+                  value={prodCategory}
+                  onChange={(e) => setProdCategory(e.target.value)}
+                  placeholder="Alimentos"
+                  list="inventory-categories"
+                />
+                <datalist id="inventory-categories">
+                  {categories.map((c) => (
+                    <option key={c} value={c} />
+                  ))}
+                </datalist>
+              </div>
               {!editProduct ? (
                 <div>
                   <label className="text-[11px] font-bold text-ink-muted block mb-1.5">Sucursal</label>
@@ -608,6 +824,31 @@ export default function AdminInventoryPage() {
                 onChange={(e) => setProdStock(e.target.value)}
               />
             )}
+            <div className="flex items-center gap-3 flex-wrap rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2.5">
+              <label className="inline-flex items-center gap-2 text-[11px] font-black text-slate-700">
+                <input
+                  type="checkbox"
+                  checked={prodHasTax}
+                  onChange={(e) => setProdHasTax(e.target.checked)}
+                  className="w-4 h-4 rounded accent-pawsBlue-500"
+                />
+                Aplica IVA
+              </label>
+              {prodHasTax && (
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="0.01"
+                    value={prodTaxRate}
+                    onChange={(e) => setProdTaxRate(e.target.value)}
+                    className="w-20 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-800 outline-none focus:border-pawsBlue-400"
+                  />
+                  <span className="text-[11px] font-bold text-slate-500">%</span>
+                </div>
+              )}
+            </div>
             <div>
               <label className="text-[11px] font-bold text-ink-muted block mb-1.5">
                 Descripción (visible en la tienda)
@@ -633,11 +874,180 @@ export default function AdminInventoryPage() {
               >
                 Cancelar
               </Button3D>
-              <Button3D type="submit" variant="blue" size="sm" disabled={saving}>
+              <Button3D type="submit" variant="blue" size="sm" disabled={saving || uploadingImage}>
                 {saving ? 'Guardando...' : editProduct ? 'Guardar cambios' : 'Agregar producto'}
               </Button3D>
             </div>
           </form>
+        </div>
+      )}
+
+      {/* Modal catálogo rápido */}
+      {catalogOpen && canEdit && (
+        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-2xl bg-white rounded-3xl border border-slate-200 shadow-2xl p-5 flex flex-col gap-4 max-h-[92vh]">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <p className="text-[10px] font-black uppercase tracking-wider text-pawsBlue-600">
+                  Productos veterinarios frecuentes
+                </p>
+                <h3 className="text-lg font-black text-slate-900">Catálogo rápido</h3>
+                <p className="text-[11px] font-semibold text-slate-500">
+                  Elige los productos que quieras cargar a la tienda; luego puedes ajustar precios, stock y fotos.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCatalogOpen(false)}
+                className="w-9 h-9 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div>
+                <label className="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-1.5">
+                  Sucursal destino
+                </label>
+                <select
+                  value={catalogBranchId}
+                  onChange={(e) => setCatalogBranchId(e.target.value)}
+                  className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs font-bold text-slate-800 outline-none focus:border-pawsBlue-400"
+                >
+                  {branches.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-1.5">
+                  Categoría
+                </label>
+                <div className="flex gap-2 overflow-x-auto pb-1">
+                  <button
+                    type="button"
+                    onClick={() => setCatalogCategory('all')}
+                    className={`shrink-0 rounded-full border px-3 py-2 text-[10.5px] font-black transition ${
+                      catalogCategory === 'all'
+                        ? 'bg-pawsBlue-500 border-pawsBlue-500 text-white'
+                        : 'bg-white border-slate-200 text-slate-600'
+                    }`}
+                  >
+                    Todo
+                  </button>
+                  {PREDEFINED_CATEGORIES.map((cat) => (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setCatalogCategory(cat)}
+                      className={`shrink-0 rounded-full border px-3 py-2 text-[10.5px] font-black transition ${
+                        catalogCategory === cat
+                          ? 'bg-pawsBlue-500 border-pawsBlue-500 text-white'
+                          : 'bg-white border-slate-200 text-slate-600'
+                      }`}
+                    >
+                      {cat}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex-1 overflow-y-auto pr-1 flex flex-col gap-2 max-h-[46vh]">
+              {catalogVisible.map((item) => {
+                const exists = isCatalogItemExisting(item);
+                const selected = Boolean(catalogSelected[item.id]) && !exists;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    disabled={exists}
+                    onClick={() => toggleCatalogItem(item.id)}
+                    className={`flex items-start gap-3 rounded-2xl border p-3 text-left transition ${
+                      exists
+                        ? 'border-slate-100 bg-slate-50 opacity-60 cursor-not-allowed'
+                        : selected
+                        ? 'border-pawsBlue-400 bg-pawsBlue-50'
+                        : 'border-slate-200 bg-white hover:bg-slate-50'
+                    }`}
+                  >
+                    <span
+                      className={`mt-0.5 w-5 h-5 rounded-lg border-2 flex items-center justify-center shrink-0 ${
+                        selected
+                          ? 'bg-pawsBlue-500 border-pawsBlue-500 text-white'
+                          : 'border-slate-300 bg-white'
+                      }`}
+                    >
+                      {selected && <Check className="w-3.5 h-3.5" />}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center gap-2 flex-wrap">
+                        <span className="text-xs font-black text-slate-900">{item.name}</span>
+                        <span className="text-[9px] font-black uppercase text-slate-400">{item.category}</span>
+                        {exists && (
+                          <span className="text-[9px] font-black uppercase text-emerald-600">
+                            Ya existe en esta sucursal
+                          </span>
+                        )}
+                      </span>
+                      <span className="block text-[10.5px] font-semibold text-slate-500 mt-0.5">
+                        {item.description}
+                      </span>
+                      <span className="block text-[10.5px] font-black text-slate-700 mt-1">
+                        Venta {api.formatMoney(item.price)} · Costo {api.formatMoney(item.cost)} · Stock inicial{' '}
+                        {item.stock}
+                      </span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex items-center justify-between gap-2 flex-wrap pt-2 border-t border-slate-100">
+              <p className="text-[10.5px] font-bold text-slate-500">
+                {catalogSelectedItems.filter((item) => !isCatalogItemExisting(item)).length} producto(s) seleccionado(s)
+              </p>
+              <div className="flex items-center gap-2 flex-wrap">
+                {catalogCategory !== 'all' && (
+                  <Button3D
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => toggleCatalogCategory(catalogCategory)}
+                  >
+                    Seleccionar categoría
+                  </Button3D>
+                )}
+                <Button3D
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setCatalogOpen(false)}
+                >
+                  Cancelar
+                </Button3D>
+                <Button3D
+                  type="button"
+                  variant="blue"
+                  size="sm"
+                  disabled={addingCatalog || catalogSelectedItems.length === 0}
+                  onClick={() => void handleAddCatalog()}
+                  icon={
+                    addingCatalog ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <BookOpen className="w-3.5 h-3.5" />
+                    )
+                  }
+                >
+                  {addingCatalog ? 'Agregando...' : 'Agregar seleccionados'}
+                </Button3D>
+              </div>
+            </div>
+          </div>
         </div>
       )}
     </div>

@@ -61,7 +61,7 @@ export default function ClientPaymentsPage() {
         .box{border:1px solid #E7E5EA;border-radius:16px;padding:16px;margin-top:16px}
         .row{display:flex;justify-content:space-between;padding:6px 0;font-size:13px;border-bottom:1px dashed #E7E5EA}
         .row:last-child{border-bottom:0;font-weight:800;font-size:15px}
-        .brand{color:#FF441F;font-weight:900}
+        .brand{color:#2F6BFF;font-weight:900}
       </style></head><body>
       <h1 class="brand">Vet3D</h1>
       <p class="muted">Comprobante de pago · ${receipt.reference}</p>

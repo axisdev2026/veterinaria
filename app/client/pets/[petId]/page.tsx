@@ -6,6 +6,7 @@ import { useParams } from 'next/navigation';
 import PetCarnetPanel from '@/components/carnet/PetCarnetPanel';
 import { Button3D, Badge3D, Input3D } from '@/components/ui/client';
 import { PetImage } from '@/components/ui/PetImage';
+import { ServiceIcon3D } from '@/components/ui/client/ServiceIcon3D';
 import { SkeletonCard } from '@/components/ui/client/Skeleton';
 import { BottomSheet } from '@/components/ui/client/BottomSheet';
 import { QrCode } from '@/components/ui/client/QrCode';
@@ -278,12 +279,12 @@ export default function ClientPetDetailPage() {
           </div>
           <div className="grid grid-cols-2 gap-2">
             <Link href={`/client/request-service?petId=${pet.id}&service=home_visit`}>
-              <Button3D variant="soft" size="sm" fullWidth icon={<Home className="w-3.5 h-3.5" />}>
+              <Button3D variant="soft" size="sm" fullWidth icon={<ServiceIcon3D kind="home_visit" size="xs" />}>
                 Visita a domicilio
               </Button3D>
             </Link>
             <Link href={`/client/request-service?petId=${pet.id}&service=grooming`}>
-              <Button3D variant="soft" size="sm" fullWidth icon={<Scissors className="w-3.5 h-3.5" />}>
+              <Button3D variant="soft" size="sm" fullWidth icon={<ServiceIcon3D kind="grooming" size="xs" />}>
                 Estética y baño
               </Button3D>
             </Link>

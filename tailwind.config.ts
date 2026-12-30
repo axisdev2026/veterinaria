@@ -23,18 +23,18 @@ const config: Config = {
           500: '#0284c7',
         },
         // ── Tema cliente estilo Rappi ──────────────────────────────
-        // Naranja Rappi #FF441F con escala para tintes y estados.
+        // Azul cobalto Vet3D con escala para tintes y estados.
         brand: {
-          50: '#FFF3EE',
-          100: '#FFE4D8',
-          200: '#FFC6AE',
-          300: '#FF9E7A',
-          400: '#FF6E40',
-          500: '#FF441F',
-          600: '#F0330C',
-          700: '#C72A0B',
-          800: '#9E2410',
-          900: '#7F2211',
+          50: '#EEF4FF',
+          100: '#DCE8FF',
+          200: '#BBD2FF',
+          300: '#8FB3FF',
+          400: '#5C8BFF',
+          500: '#2F6BFF',
+          600: '#1F55E6',
+          700: '#1944B8',
+          800: '#173A93',
+          900: '#163273',
         },
         // Verde Rappi para éxitos / confirmaciones.
         mint: {
@@ -76,7 +76,7 @@ const config: Config = {
         card: '0 1px 2px 0 rgba(16, 24, 40, 0.05)',
         soft: '0 2px 12px -2px rgba(46, 44, 54, 0.08)',
         float: '0 12px 32px -10px rgba(46, 44, 54, 0.22)',
-        brand: '0 10px 24px -10px rgba(255, 68, 31, 0.5)',
+        brand: '0 10px 24px -10px rgba(47, 107, 255, 0.5)',
       },
       borderRadius: {
         '3xl': '24px',

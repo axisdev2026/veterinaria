@@ -62,7 +62,7 @@ export async function uploadImage({
 }: {
   file: File;
   userId: string;
-  kind: 'cliente' | 'mascota' | 'chofer';
+  kind: 'cliente' | 'mascota' | 'chofer' | 'producto' | 'servicio';
 }): Promise<string> {
   if (!file.type.startsWith('image/')) {
     throw new Error('El archivo debe ser una imagen (JPG, PNG o WebP).');
