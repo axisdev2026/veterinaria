@@ -2,11 +2,13 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { useParams } from 'next/navigation';
 import { GoogleMapsProvider } from '@/lib/GoogleMapsContext';
 import { createClient } from '@/lib/supabase/client';
 import MapaSeguimiento from '@/components/tracking/MapaSeguimiento';
 import ChatTraslado from '@/components/chat/ChatTraslado';
+import { startDevicePositionWatch } from '@/lib/native/device';
 import { distanciaMetros, rumboEntre } from '@/lib/operations/tracking';
 import { PetImage } from '@/components/ui/PetImage';
 import { Button3D } from '@/components/ui/Button3D';
@@ -49,7 +51,17 @@ import {
   X,
   LocateFixed,
   MessageCircle,
+  Compass,
 } from 'lucide-react';
+
+const MapaNavegacion = dynamic(() => import('@/components/driver/MapaNavegacion'), {
+  ssr: false,
+  loading: () => (
+    <div className="fixed inset-0 z-[95] bg-slate-950 flex items-center justify-center text-white">
+      <Loader2 className="w-6 h-6 animate-spin text-cyan-400" />
+    </div>
+  ),
+});
 
 const STATUS_FLOW: AppointmentStatus[] = [
   'pending',
@@ -83,6 +95,10 @@ function TrackingContent() {
   const [chatOpen, setChatOpen] = useState(false);
   const [chatUnread, setChatUnread] = useState(0);
   const chatOpenRef = useRef(false);
+  const [navOpen, setNavOpen] = useState(false);
+  const [navMuted, setNavMuted] = useState(false);
+  const [clientPos, setClientPos] = useState<RoutePoint | null>(null);
+  const [navGpsError, setNavGpsError] = useState<string | null>(null);
   const prevDriverRef = useRef<RoutePoint | null>(null);
   const routeMetaRef = useRef<{ key: string; origin: RoutePoint | null; at: number }>({
     key: '',
@@ -245,6 +261,53 @@ function TrackingContent() {
       void supabase.removeChannel(canal);
     };
   }, [tieneChofer, appointment?.id, profile?.id]);
+
+  const sucursalPoint = useMemo<RoutePoint | null>(() => {
+    if (!appointment) return null;
+    if (appointment.branch_lat == null || appointment.branch_lng == null) return null;
+    return { lat: appointment.branch_lat, lng: appointment.branch_lng };
+  }, [appointment]);
+
+  const puedeNavegarSucursal =
+    appointment != null &&
+    appointment.location_type !== 'home_visit' &&
+    sucursalPoint != null &&
+    !['completed', 'cancelled'].includes(appointment.status);
+
+  useEffect(() => {
+    setNavOpen(false);
+    setClientPos(null);
+    setNavGpsError(null);
+  }, [appointmentId]);
+
+  // GPS del cliente solo mientras tiene abierta la navegación a la sucursal.
+  useEffect(() => {
+    if (!navOpen) {
+      setNavGpsError(null);
+      return undefined;
+    }
+    let cancelado = false;
+    let detener: (() => void) | null = null;
+    setNavGpsError(null);
+    void startDevicePositionWatch({
+      background: false,
+      onPosition: (pos) => {
+        if (cancelado) return;
+        setClientPos({ lat: pos.lat, lng: pos.lng });
+        setNavGpsError(null);
+      },
+      onError: (_kind, message) => {
+        if (!cancelado) setNavGpsError(message);
+      },
+    }).then((stop) => {
+      if (cancelado) stop();
+      else detener = stop;
+    });
+    return () => {
+      cancelado = true;
+      if (detener) detener();
+    };
+  }, [navOpen]);
 
   const center = useMemo(() => {
     if (!appointment) return { lat: 19.3824, lng: -99.1762 };
@@ -475,7 +538,17 @@ function TrackingContent() {
             </span>
           )}
         </div>
-        {hasLiveDriver && (
+        {puedeNavegarSucursal && !navOpen && (
+          <button
+            type="button"
+            onClick={() => setNavOpen(true)}
+            className="absolute right-3 bottom-16 h-10 px-3.5 rounded-2xl bg-slate-950 text-white shadow-xl flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wide active:scale-95"
+            title="Navegar a la sucursal"
+          >
+            <Compass className="w-4 h-4" /> Navegar
+          </button>
+        )}
+        {hasLiveDriver && !puedeNavegarSucursal && (
           <button
             type="button"
             onClick={() => setSeguirKey((k) => k + 1)}
@@ -663,6 +736,16 @@ function TrackingContent() {
           </button>
         )}
 
+        {puedeNavegarSucursal && (
+          <button
+            type="button"
+            onClick={() => setNavOpen(true)}
+            className="w-full rounded-3xl bg-slate-950 text-white py-3.5 px-4 flex items-center justify-center gap-2 text-xs font-black hover:bg-slate-800 shadow-lg"
+          >
+            <Compass className="w-4 h-4" /> Navegar a la sucursal
+          </button>
+        )}
+
         {canSwitchModality && (
           <div className="flex gap-2">
             {appointment.location_type === 'home_visit' ? (
@@ -809,6 +892,22 @@ function TrackingContent() {
           </div>
         )}
       </div>
+
+      {navOpen && puedeNavegarSucursal && sucursalPoint && (
+        <MapaNavegacion
+          posicionGps={clientPos}
+          rumboGps={null}
+          destino={sucursalPoint}
+          tipoDestino="dropoff"
+          etiquetaDestino="Ir a la sucursal"
+          titulo={appointment.branch_name ?? 'Sucursal'}
+          direccion={appointment.branch_address ?? ''}
+          onClose={() => setNavOpen(false)}
+          gpsError={navGpsError}
+          muted={navMuted}
+          onToggleMuted={() => setNavMuted((m) => !m)}
+        />
+      )}
 
       <ChatTraslado
         open={chatOpen && tieneChofer}

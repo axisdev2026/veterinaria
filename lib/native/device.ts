@@ -37,8 +37,11 @@ function toFinite(value: unknown): number | null {
 export async function startDevicePositionWatch(handlers: {
   onPosition: (pos: DevicePosition) => void;
   onError: (kind: 'denied' | 'error', message: string) => void;
+  /** En nativo usa el servicio en segundo plano del chofer; false = solo primer plano. */
+  background?: boolean;
 }): Promise<() => void> {
   const { onPosition, onError } = handlers;
+  const useBackground = handlers.background !== false;
 
   const emit = (raw: {
     latitude?: number | null;
@@ -66,7 +69,7 @@ export async function startDevicePositionWatch(handlers: {
     });
   };
 
-  if (isNativeApp()) {
+  if (isNativeApp() && useBackground) {
     // 1) Servicio en segundo plano (Android foreground service).
     try {
       const watcherId = await BackgroundGeolocation.addWatcher(

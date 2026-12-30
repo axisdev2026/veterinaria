@@ -49,6 +49,7 @@ export interface MapaNavegacionProps {
   rumboGps?: number | null;
   destino: RoutePoint;
   tipoDestino: 'pickup' | 'dropoff';
+  etiquetaDestino?: string;
   titulo: string;
   direccion: string;
   onClose: () => void;
@@ -58,6 +59,7 @@ export interface MapaNavegacionProps {
   mensajesNoLeidos?: number;
   telefono?: string | null;
   whatsapp?: string | null;
+  gpsError?: string | null;
   muted?: boolean;
   onToggleMuted?: () => void;
 }
@@ -216,6 +218,7 @@ export default function MapaNavegacion({
   rumboGps = null,
   destino,
   tipoDestino,
+  etiquetaDestino,
   titulo,
   direccion,
   onClose,
@@ -225,6 +228,7 @@ export default function MapaNavegacion({
   mensajesNoLeidos = 0,
   telefono,
   whatsapp,
+  gpsError = null,
   muted = false,
   onToggleMuted,
 }: MapaNavegacionProps) {
@@ -426,6 +430,8 @@ export default function MapaNavegacion({
   const IconoProx = proxima ? iconoDe(proxima.icono) : ArrowUp;
   const modo = navegacion?.modo || 'hacia';
   const gpsSinSenal = !origen;
+  const whatsappDigits = (whatsapp || '').replace(/\D/g, '');
+  const tieneAcciones = !!(onLlegada || onChat || telefono || whatsappDigits);
 
   const abrirWhatsApp = () => {
     const digits = (whatsapp || '').replace(/\D/g, '');
@@ -603,7 +609,7 @@ export default function MapaNavegacion({
         )}
         {gpsSinSenal && (
           <span className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[10px] font-black uppercase tracking-wide bg-amber-50 text-amber-800 border border-amber-200 shadow-lg">
-            <TriangleAlert className="w-3 h-3" /> Buscando señal GPS...
+            <TriangleAlert className="w-3 h-3" /> {gpsError || 'Buscando señal GPS...'}
           </span>
         )}
       </div>
@@ -667,7 +673,8 @@ export default function MapaNavegacion({
             </div>
             <div className="min-w-0 flex-1">
               <p className="text-[9px] font-black uppercase tracking-wider text-slate-400">
-                {tipoDestino === 'pickup' ? 'Recoger en domicilio' : 'Entregar en clínica'}
+                {etiquetaDestino ||
+                  (tipoDestino === 'pickup' ? 'Recoger en domicilio' : 'Entregar en clínica')}
               </p>
               <p className="text-xs font-black text-slate-900 truncate">{titulo || direccion}</p>
               {direccion && direccion !== titulo && (
@@ -685,6 +692,7 @@ export default function MapaNavegacion({
             </div>
           </div>
 
+          {tieneAcciones ? (
           <div className="mt-3 grid grid-cols-4 gap-2">
             {onLlegada && (
               <button
@@ -720,7 +728,7 @@ export default function MapaNavegacion({
                 <span>Llamar</span>
               </a>
             )}
-            {whatsapp && whatsapp.replace(/\D/g, '').length > 0 && (
+            {whatsappDigits.length > 0 && (
               <button
                 type="button"
                 onClick={abrirWhatsApp}
@@ -731,6 +739,15 @@ export default function MapaNavegacion({
               </button>
             )}
           </div>
+          ) : (
+            <button
+              type="button"
+              onClick={onClose}
+              className="mt-3 w-full rounded-2xl border-2 border-slate-200 bg-white text-slate-700 py-3 text-xs font-black hover:bg-slate-50"
+            >
+              Cerrar navegación
+            </button>
+          )}
         </div>
       </div>
     </div>
