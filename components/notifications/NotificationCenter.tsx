@@ -25,12 +25,17 @@ interface NotificationCenterProps {
   panelSide?: 'left' | 'right';
 }
 
-function kindVisual(kind: string) {
+function kindVisual(kind: string, client = false) {
   if (kind === 'vaccine') return { icon: Syringe, color: 'bg-sky-50 text-sky-600 border-sky-100' };
   if (kind === 'deworming') return { icon: Bug, color: 'bg-emerald-50 text-emerald-600 border-emerald-100' };
   if (kind === 'prescription') return { icon: Pill, color: 'bg-violet-50 text-violet-600 border-violet-100' };
   if (kind === 'appointment') return { icon: CalendarClock, color: 'bg-amber-50 text-amber-600 border-amber-100' };
-  return { icon: Megaphone, color: 'bg-pawsBlue-50 text-pawsBlue-600 border-pawsBlue-100' };
+  return {
+    icon: Megaphone,
+    color: client
+      ? 'bg-brand-50 text-brand-600 border-brand-100'
+      : 'bg-pawsBlue-50 text-pawsBlue-600 border-pawsBlue-100',
+  };
 }
 
 function relativeTime(iso: string | null): string {
@@ -91,21 +96,34 @@ export default function NotificationCenter({ variant = 'client', panelSide = 'ri
     }
   };
 
-  const btnClass =
-    variant === 'client'
-      ? 'relative w-9 h-9 rounded-2xl bg-white/20 backdrop-blur-md flex items-center justify-center text-white hover:bg-white/30 border border-white/30 transition-all'
-      : variant === 'driver'
-      ? 'relative w-9 h-9 rounded-xl bg-slate-800 border border-slate-700 flex items-center justify-center text-slate-300 hover:bg-slate-700 transition-all'
-      : 'relative w-9 h-9 rounded-2xl bg-slate-100 flex items-center justify-center text-slate-600 hover:bg-slate-200 transition-all';
+  const isClient = variant === 'client';
+
+  const btnClass = isClient
+    ? 'relative w-10 h-10 rounded-full bg-canvas text-ink-700 hover:bg-line active:scale-95 flex items-center justify-center transition-all'
+    : variant === 'driver'
+    ? 'relative w-9 h-9 rounded-xl bg-slate-800 border border-slate-700 flex items-center justify-center text-slate-300 hover:bg-slate-700 transition-all'
+    : 'relative w-9 h-9 rounded-2xl bg-slate-100 flex items-center justify-center text-slate-600 hover:bg-slate-200 transition-all';
+
+  const panelClass = isClient
+    ? 'absolute top-12 z-[100] w-[min(22rem,calc(100vw-2rem))] max-h-[75vh] overflow-hidden bg-white rounded-2xl shadow-float border border-line flex flex-col'
+    : 'absolute top-11 z-[100] w-[min(22rem,calc(100vw-2rem))] max-h-[75vh] overflow-hidden bg-white rounded-3xl shadow-2xl border-2 border-pawsBlue-100 flex flex-col';
+
+  const unreadItemClass = isClient
+    ? 'bg-brand-50/80 border-brand-100'
+    : 'bg-pawsBlue-50/70 border-pawsBlue-100';
+  const unreadDotClass = isClient ? 'bg-brand-500' : 'bg-pawsBlue-500';
+  const markAllClass = isClient
+    ? 'text-brand-700 bg-brand-50 hover:bg-brand-100'
+    : 'text-pawsBlue-600 bg-pawsBlue-50 hover:bg-pawsBlue-100';
 
   const renderItem = (item: NotificationItem) => {
-    const visual = kindVisual(item.kind);
+    const visual = kindVisual(item.kind, isClient);
     const Icon = visual.icon;
     const isUnread = item.source === 'notification' && !item.read_at;
     const inner = (
       <div
         className={`flex items-start gap-2.5 p-2.5 rounded-2xl border transition ${
-          isUnread ? 'bg-pawsBlue-50/70 border-pawsBlue-100' : 'bg-white border-slate-100 hover:bg-slate-50'
+          isUnread ? unreadItemClass : 'bg-white border-line hover:bg-canvas'
         }`}
       >
         <div className={`w-8 h-8 rounded-xl border flex items-center justify-center shrink-0 ${visual.color}`}>
@@ -113,8 +131,8 @@ export default function NotificationCenter({ variant = 'client', panelSide = 'ri
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
-            <p className="text-[11px] font-black text-slate-900 leading-tight">{item.title}</p>
-            {isUnread && <span className="w-1.5 h-1.5 rounded-full bg-pawsBlue-500 shrink-0" />}
+            <p className="text-[11.5px] font-bold text-ink-800 leading-tight">{item.title}</p>
+            {isUnread && <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${unreadDotClass}`} />}
           </div>
           {item.body && <p className="text-[10px] font-semibold text-slate-600 mt-0.5 leading-snug">{item.body}</p>}
           <p className="text-[9px] font-bold text-slate-400 mt-1">
@@ -161,14 +179,12 @@ export default function NotificationCenter({ variant = 'client', panelSide = 'ri
 
       {open && (
         <div
-          className={`absolute top-11 z-[100] w-[min(22rem,calc(100vw-2rem))] max-h-[75vh] overflow-hidden bg-white rounded-3xl shadow-2xl border-2 border-pawsBlue-100 flex flex-col ${
-            panelSide === 'left' ? 'left-0' : 'right-0'
-          }`}
+          className={`${panelClass} ${panelSide === 'left' ? 'left-0' : 'right-0'}`}
         >
-          <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-slate-100 bg-slate-50/70">
+          <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-line bg-canvas/70">
             <div>
-              <p className="text-xs font-black text-slate-900">Avisos y recordatorios</p>
-              <p className="text-[9px] font-bold text-slate-500">
+              <p className="text-[13px] font-extrabold text-ink-800">Avisos y recordatorios</p>
+              <p className="text-[10px] font-semibold text-ink-muted">
                 {unreadCount > 0 ? `${unreadCount} sin leer` : 'Todo al día'}
                 {reminders.length > 0 ? ` · ${reminders.length} recordatorio(s)` : ''}
               </p>
@@ -179,7 +195,7 @@ export default function NotificationCenter({ variant = 'client', panelSide = 'ri
                   type="button"
                   onClick={() => void handleMarkAll()}
                   disabled={busyAll}
-                  className="text-[9px] font-black uppercase text-pawsBlue-600 flex items-center gap-1 px-2 py-1.5 rounded-xl bg-pawsBlue-50 hover:bg-pawsBlue-100 disabled:opacity-50"
+                  className={`text-[10px] font-bold flex items-center gap-1 px-2.5 py-1.5 rounded-full transition disabled:opacity-50 ${markAllClass}`}
                 >
                   {busyAll ? <Loader2 className="w-3 h-3 animate-spin" /> : <CheckCheck className="w-3 h-3" />}
                   Leídas

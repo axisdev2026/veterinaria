@@ -7,7 +7,7 @@ import { twMerge } from 'tailwind-merge';
 
 export interface Button3DProps extends Omit<HTMLMotionProps<'button'>, 'children'> {
   children: React.ReactNode;
-  variant?: 'blue' | 'dark' | 'outline' | 'ghost' | 'brand' | 'amber' | 'green' | 'rose' | 'purple' | 'rappi' | 'uber';
+  variant?: 'blue' | 'dark' | 'outline' | 'ghost' | 'brand' | 'amber' | 'green' | 'rose' | 'purple' | 'rappi' | 'uber' | 'naranja';
   size?: 'sm' | 'md' | 'lg';
   icon?: React.ReactNode;
   fullWidth?: boolean;
@@ -34,6 +34,8 @@ export const Button3D: React.FC<Button3DProps> = ({
     rose: 'bg-rose-600 text-white shadow-md border-b-4 border-rose-800 hover:bg-rose-700',
     purple: 'bg-purple-600 text-white shadow-md border-b-4 border-purple-800 hover:bg-purple-700',
     rappi: 'bg-black text-white hover:bg-slate-900 rounded-full font-black shadow-xl shadow-black/10 transition-all',
+    naranja:
+      'bg-brand-500 text-white hover:bg-brand-600 rounded-full font-black shadow-brand transition-all border-0 active:scale-95',
   };
 
   const sizeStyles = {

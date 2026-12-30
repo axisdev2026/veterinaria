@@ -26,7 +26,7 @@ export const Badge3D: React.FC<Badge3DProps> = ({
     emerald: 'bg-emerald-50 text-emerald-800 border-emerald-200 font-extrabold',
     purple: 'bg-purple-50 text-purple-800 border-purple-200 font-extrabold',
     pink: 'bg-pink-50 text-pink-800 border-pink-200 font-extrabold',
-    rappi: 'bg-orange-50 text-orange-800 border-orange-200 font-extrabold',
+    rappi: 'bg-brand-50 text-brand-700 border-brand-100 font-extrabold',
   };
 
   return (

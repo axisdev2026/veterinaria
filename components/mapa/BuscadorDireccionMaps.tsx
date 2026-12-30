@@ -204,8 +204,8 @@ export default function BuscadorDireccionMaps({
     <div className="flex flex-col gap-3 font-sans">
       {label && (
         <div className="flex items-center justify-between">
-          <label className="text-xs font-black text-slate-800 uppercase tracking-wide flex items-center gap-1.5">
-            <MapPin className="w-4 h-4 text-pawsBlue-600" /> {label}
+          <label className="text-xs font-black text-ink-800 uppercase tracking-wide flex items-center gap-1.5">
+            <MapPin className="w-4 h-4 text-brand-600" /> {label}
           </label>
           {gpsStatus === 'success' && (
             <Badge3D variant="green" className="text-[9px]">
@@ -224,7 +224,7 @@ export default function BuscadorDireccionMaps({
       <div className="flex flex-col sm:flex-row gap-2">
         <Button3D
           type="button"
-          variant="blue"
+          variant="naranja"
           size="sm"
           onClick={handleGPSRequest}
           disabled={gpsStatus === 'loading'}
@@ -241,10 +241,10 @@ export default function BuscadorDireccionMaps({
             value={texto}
             onChange={(e) => setTexto(e.target.value)}
             placeholder="Busca tu dirección: calle, número, colonia..."
-            className="w-full text-xs font-bold bg-white border-2 border-slate-200 rounded-2xl py-2.5 pl-9 pr-3 text-slate-800 focus:border-pawsBlue-500 focus:outline-none shadow-xs"
+            className="w-full text-xs font-bold bg-white border-2 border-line rounded-2xl py-2.5 pl-9 pr-3 text-ink-800 focus:border-brand-500 focus:outline-none shadow-xs"
             autoComplete="off"
           />
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3 pointer-events-none" />
+          <Search className="w-4 h-4 text-ink-400 absolute left-3 top-3 pointer-events-none" />
         </div>
       </div>
 
@@ -264,7 +264,7 @@ export default function BuscadorDireccionMaps({
         zoom={zoom}
         onClick={({ lat, lng }) => actualizarDesdePunto(lat, lng)}
         style={{ height: alturaMapa }}
-        className="border-2 border-slate-200 shadow-sm"
+        className="border-2 border-line shadow-sm"
       >
         {pin && (
           <Marker
@@ -281,11 +281,11 @@ export default function BuscadorDireccionMaps({
       </MapaBase>
 
       {/* Leyenda y feedback */}
-      <div className="flex items-center justify-between text-[11px] font-bold text-slate-500 bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+      <div className="flex items-center justify-between text-[11px] font-bold text-ink-500 bg-ink-50 p-2.5 rounded-xl border border-line">
         <span className="flex items-center gap-1.5 truncate">
           {detectando ? (
             <>
-              <Loader2 className="w-3.5 h-3.5 text-pawsBlue-600 animate-spin shrink-0" />
+              <Loader2 className="w-3.5 h-3.5 text-brand-600 animate-spin shrink-0" />
               <span>Detectando dirección con Google Geocoder...</span>
             </>
           ) : (
@@ -297,7 +297,7 @@ export default function BuscadorDireccionMaps({
         </span>
 
         {pin && (
-          <span className="text-[10px] font-mono text-slate-400 shrink-0">
+          <span className="text-[10px] font-mono text-ink-400 shrink-0">
             {pin.lat.toFixed(4)}, {pin.lng.toFixed(4)}
           </span>
         )}

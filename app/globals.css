@@ -3,8 +3,12 @@
 @tailwind utilities;
 
 :root {
-  --foreground-rgb: 15, 23, 42;
-  --background-rgb: 244, 244, 246;
+  --foreground-rgb: 46, 44, 54;
+  --background-rgb: 246, 247, 249;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
 }
 
 body {
@@ -13,47 +17,24 @@ body {
   min-height: 100vh;
   font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'SF Pro Display', 'Segoe UI', Roboto, sans-serif;
   -webkit-tap-highlight-color: transparent;
-  letter-spacing: -0.015em;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  letter-spacing: -0.011em;
 }
 
-/* Uber 2027 Design System Tokens */
-.uber-card {
-  background: #ffffff;
-  border: 1px solid rgba(226, 232, 240, 0.8);
-  box-shadow: 0 16px 40px -12px rgba(0, 0, 0, 0.04);
-  border-radius: 36px;
-  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.uber-card:hover {
-  box-shadow: 0 24px 48px -12px rgba(0, 0, 0, 0.06);
-}
-
-.uber-input {
-  background-color: #F6F6F8;
-  border: 1.5px solid #E2E8F0;
-  border-radius: 18px;
-  transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.uber-input:focus {
-  background-color: #ffffff;
-  border-color: #000000;
-  box-shadow: 0 0 0 4px rgba(0, 0, 0, 0.06);
-}
-
-/* Rappi & 3D Aesthetics */
+/* ── Superficies del sistema cliente (estilo Rappi) ─────────────── */
+/* Tarjeta plana: borde de 1px y sombra casi imperceptible. */
 .rappi-card {
   background: #ffffff;
-  border: 1px solid rgba(241, 245, 249, 0.8);
-  box-shadow: 0 4px 16px -4px rgba(15, 23, 42, 0.04);
-  border-radius: 28px;
-  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  border: 1px solid #eceef1;
+  box-shadow: 0 1px 2px 0 rgba(16, 24, 40, 0.05);
+  border-radius: 20px;
+  transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.18s cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 0.18s ease;
 }
 
 .rappi-card:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 12px 24px -8px rgba(15, 23, 42, 0.07);
+  box-shadow: 0 4px 16px -6px rgba(46, 44, 54, 0.1);
 }
 
 .btn-rappi-3d {
@@ -61,26 +42,47 @@ body {
 }
 
 .btn-rappi-3d:active {
-  transform: translateY(3px) !important;
+  transform: scale(0.97) !important;
   box-shadow: none !important;
 }
 
-/* Custom Scrollbar */
+/* ── Utilidades de la app de clientes ───────────────────────────── */
+/* Ocultar scrollbars en rieles horizontales (chips / mascotas). */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Respeto a áreas seguras en el shell Capacitor / móvil. */
+.pt-safe {
+  padding-top: max(0.85rem, env(safe-area-inset-top));
+}
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.bottom-nav-space {
+  padding-bottom: calc(5.25rem + env(safe-area-inset-bottom));
+}
+
+/* ── Custom Scrollbar (escritorio / paneles) ────────────────────── */
 ::-webkit-scrollbar {
   width: 5px;
   height: 5px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #f8fafc;
+  background: transparent;
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
+  background: #d5d3dc;
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+  background: #b3b0bf;
 }

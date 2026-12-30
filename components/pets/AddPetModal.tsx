@@ -191,16 +191,16 @@ export default function AddPetModal({ open, ownerId, onClose, onCreated }: AddPe
   };
 
   return (
-    <div className="fixed inset-0 z-[90] bg-black/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto">
+    <div className="fixed inset-0 z-[90] bg-ink-900/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto">
       <Card3D
         interactive={false}
-        className="bg-white border border-slate-200 w-full max-w-xl rounded-t-[32px] sm:rounded-[32px] shadow-2xl max-h-[92vh] overflow-y-auto p-5 sm:p-6"
+        className="bg-white border border-line w-full max-w-xl rounded-t-[32px] sm:rounded-[32px] shadow-2xl max-h-[92vh] overflow-y-auto p-5 sm:p-6"
       >
         <div className="flex items-start justify-between gap-3 mb-4">
           <div>
-            <p className="text-[10px] font-black uppercase tracking-wider text-pawsBlue-500">Nueva mascota</p>
-            <h2 className="text-xl font-black text-slate-900 tracking-tight">Agregar mascota</h2>
-            <p className="text-[11px] font-semibold text-slate-500 mt-0.5">
+            <p className="text-[10px] font-black uppercase tracking-wider text-brand-500">Nueva mascota</p>
+            <h2 className="text-xl font-black text-ink-900 tracking-tight">Agregar mascota</h2>
+            <p className="text-[11px] font-semibold text-ink-500 mt-0.5">
               Puedes registrar todas las mascotas que desees.
             </p>
           </div>
@@ -210,7 +210,7 @@ export default function AddPetModal({ open, ownerId, onClose, onCreated }: AddPe
               reset();
               onClose();
             }}
-            className="w-9 h-9 rounded-xl bg-slate-100 text-slate-500 flex items-center justify-center hover:bg-slate-200"
+            className="w-9 h-9 rounded-xl bg-ink-100 text-ink-500 flex items-center justify-center hover:bg-ink-200"
             aria-label="Cerrar"
           >
             <X className="w-4 h-4" />
@@ -218,17 +218,17 @@ export default function AddPetModal({ open, ownerId, onClose, onCreated }: AddPe
         </div>
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-          <div className="flex items-center gap-3 bg-[#F6F6F8] p-3 rounded-3xl border border-slate-200/80">
-            <div className="w-20 h-20 rounded-2xl overflow-hidden bg-white border-2 border-slate-200 flex items-center justify-center shrink-0">
+          <div className="flex items-center gap-3 bg-ink-50 p-3 rounded-3xl border border-line">
+            <div className="w-20 h-20 rounded-2xl overflow-hidden bg-white border-2 border-line flex items-center justify-center shrink-0">
               {photoPreview ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={photoPreview} alt="Vista previa" className="w-full h-full object-cover" />
               ) : (
-                <Dog className="w-8 h-8 text-slate-300" />
+                <Dog className="w-8 h-8 text-ink-300" />
               )}
             </div>
             <div className="flex flex-col gap-1.5 flex-1 min-w-0">
-              <span className="text-xs font-black text-slate-900">Foto de tu mascota (opcional)</span>
+              <span className="text-xs font-black text-ink-900">Foto de tu mascota (opcional)</span>
               {photoError && <span className="text-[10px] font-bold text-rose-500">{photoError}</span>}
               <div className="flex flex-wrap gap-2">
                 <input
@@ -245,7 +245,7 @@ export default function AddPetModal({ open, ownerId, onClose, onCreated }: AddPe
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
                   disabled={saving}
-                  className="inline-flex items-center gap-1.5 text-[11px] font-black text-white bg-black px-3.5 py-1.5 rounded-full hover:bg-slate-800 transition"
+                  className="inline-flex items-center gap-1.5 text-[11px] font-black text-white bg-brand-500 px-3.5 py-1.5 rounded-full hover:bg-brand-600 transition"
                 >
                   <Camera className="w-3.5 h-3.5" />
                   {photoPreview ? 'Cambiar foto' : 'Subir o tomar foto'}
@@ -257,7 +257,7 @@ export default function AddPetModal({ open, ownerId, onClose, onCreated }: AddPe
                       setPhotoFile(null);
                       setPhotoPreview('');
                     }}
-                    className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-600 bg-white border border-slate-200 px-3 py-1.5 rounded-full hover:bg-slate-100"
+                    className="inline-flex items-center gap-1 text-[11px] font-bold text-ink-600 bg-white border border-line px-3 py-1.5 rounded-full hover:bg-ink-100"
                   >
                     <X className="w-3.5 h-3.5" /> Quitar
                   </button>
@@ -267,7 +267,7 @@ export default function AddPetModal({ open, ownerId, onClose, onCreated }: AddPe
           </div>
 
           <div className="flex flex-col gap-2">
-            <label className="text-[11px] font-black text-slate-400 tracking-wider uppercase">Tipo de mascota</label>
+            <label className="text-[11px] font-black text-ink-400 tracking-wider uppercase">Tipo de mascota</label>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
               {SPECIES_OPTIONS.map((option) => (
                 <button
@@ -276,8 +276,8 @@ export default function AddPetModal({ open, ownerId, onClose, onCreated }: AddPe
                   onClick={() => setSpecies(option.value)}
                   className={`py-2.5 px-3 rounded-full border flex items-center justify-center gap-1.5 font-black text-xs transition-all ${
                     species === option.value
-                      ? 'bg-black border-black text-white shadow-md'
-                      : 'bg-[#F6F6F8] border-slate-200/80 text-slate-700 hover:bg-slate-200'
+                      ? 'bg-brand-500 border-brand-500 text-white shadow-brand'
+                      : 'bg-ink-50 border-line text-ink-700 hover:bg-ink-200'
                   }`}
                 >
                   <span className="text-base">{option.emoji}</span>
@@ -290,7 +290,7 @@ export default function AddPetModal({ open, ownerId, onClose, onCreated }: AddPe
           <Input3D
             label="Nombre de la mascota"
             required
-            icon={<Dog className="w-4 h-4 text-slate-400" />}
+            icon={<Dog className="w-4 h-4 text-ink-400" />}
             placeholder="Ej. Max"
             value={name}
             onChange={(e) => setName(e.target.value)}
@@ -303,17 +303,17 @@ export default function AddPetModal({ open, ownerId, onClose, onCreated }: AddPe
             onChange={(e) => setBreed(e.target.value)}
           />
 
-          <div className="bg-[#F6F6F8] p-4 rounded-3xl border border-slate-200/80 flex flex-col gap-3">
+          <div className="bg-ink-50 p-4 rounded-3xl border border-line flex flex-col gap-3">
             <div className="flex items-center justify-between gap-2">
-              <label className="text-[11px] font-black text-slate-400 tracking-wider uppercase flex items-center gap-1">
-                <Calendar className="w-4 h-4 text-slate-600" /> Fecha de nacimiento / Edad
+              <label className="text-[11px] font-black text-ink-400 tracking-wider uppercase flex items-center gap-1">
+                <Calendar className="w-4 h-4 text-ink-600" /> Fecha de nacimiento / Edad
               </label>
-              <label className="flex items-center gap-1.5 cursor-pointer text-xs font-black text-slate-700">
+              <label className="flex items-center gap-1.5 cursor-pointer text-xs font-black text-ink-700">
                 <input
                   type="checkbox"
                   checked={isManualAge}
                   onChange={(e) => setIsManualAge(e.target.checked)}
-                  className="w-4 h-4 accent-black rounded cursor-pointer"
+                  className="w-4 h-4 accent-brand-500 rounded cursor-pointer"
                 />
                 <span>Ingresar edad manual</span>
               </label>
@@ -350,8 +350,8 @@ export default function AddPetModal({ open, ownerId, onClose, onCreated }: AddPe
             )}
 
             {agePreview && (
-              <div className="bg-emerald-50 border border-emerald-200 p-2.5 rounded-2xl flex items-center justify-between">
-                <span className="text-[11px] font-black text-emerald-950">🎂 Edad:</span>
+              <div className="bg-mint-50 border border-mint-200 p-2.5 rounded-2xl flex items-center justify-between">
+                <span className="text-[11px] font-black text-mint-900">🎂 Edad:</span>
                 <Badge3D variant="green" className="text-[11px] font-black">
                   {agePreview}
                 </Badge3D>
@@ -367,7 +367,7 @@ export default function AddPetModal({ open, ownerId, onClose, onCreated }: AddPe
               min={0}
               max={300}
               step="0.1"
-              icon={<Weight className="w-4 h-4 text-slate-400" />}
+              icon={<Weight className="w-4 h-4 text-ink-400" />}
               placeholder="28.5"
               value={weight}
               onChange={(e) => setWeight(e.target.value)}
@@ -379,7 +379,7 @@ export default function AddPetModal({ open, ownerId, onClose, onCreated }: AddPe
               min={0}
               max={300}
               step="0.1"
-              icon={<Ruler className="w-4 h-4 text-slate-400" />}
+              icon={<Ruler className="w-4 h-4 text-ink-400" />}
               placeholder="Ej. 55"
               value={heightCm}
               onChange={(e) => setHeightCm(e.target.value)}
@@ -388,14 +388,14 @@ export default function AddPetModal({ open, ownerId, onClose, onCreated }: AddPe
 
           <Input3D
             label="Alergias (opcional, separadas por coma)"
-            icon={<Syringe className="w-4 h-4 text-slate-400" />}
+            icon={<Syringe className="w-4 h-4 text-ink-400" />}
             placeholder="Penicilina, Polvo..."
             value={allergies}
             onChange={(e) => setAllergies(e.target.value)}
           />
 
           <div>
-            <label className="text-[11px] font-black text-slate-400 tracking-wider uppercase">
+            <label className="text-[11px] font-black text-ink-400 tracking-wider uppercase">
               Notas médicas (opcional)
             </label>
             <textarea
@@ -403,7 +403,7 @@ export default function AddPetModal({ open, ownerId, onClose, onCreated }: AddPe
               onChange={(e) => setNotes(e.target.value)}
               rows={2}
               placeholder="Ej. Es nerviosa con extraños, toma medicamento..."
-              className="mt-1.5 w-full rounded-2xl bg-[#F6F6F8] border border-slate-200/80 p-3 text-sm font-bold text-slate-900 outline-none focus:bg-white focus:border-black focus:ring-4 focus:ring-black/5 resize-none"
+              className="mt-1.5 w-full rounded-2xl bg-ink-50 border border-line p-3 text-sm font-bold text-ink-900 outline-none focus:bg-white focus:border-brand-500 focus:ring-4 focus:ring-brand-100/40 resize-none"
             />
           </div>
 
@@ -428,7 +428,7 @@ export default function AddPetModal({ open, ownerId, onClose, onCreated }: AddPe
               Cancelar
             </Button3D>
             <Button3D
-              variant="blue"
+              variant="naranja"
               size="md"
               fullWidth
               type="submit"

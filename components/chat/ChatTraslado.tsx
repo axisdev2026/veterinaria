@@ -130,40 +130,40 @@ export default function ChatTraslado({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-[130] bg-slate-950/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
-      <div className="w-full sm:max-w-md bg-white text-slate-900 rounded-t-[28px] sm:rounded-[28px] shadow-2xl flex flex-col max-h-[90dvh] sm:max-h-[82vh] overflow-hidden">
+    <div className="fixed inset-0 z-[130] bg-ink-900/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div className="w-full sm:max-w-md bg-white text-ink-900 rounded-t-[28px] sm:rounded-[28px] shadow-float flex flex-col max-h-[90dvh] sm:max-h-[82vh] overflow-hidden">
         <div
-          className="flex items-center gap-3 px-4 py-3.5 border-b border-slate-100 bg-slate-950 text-white"
+          className="flex items-center gap-3 px-4 py-3.5 border-b border-line bg-white text-ink-900"
           style={{ paddingTop: 'max(0.9rem, env(safe-area-inset-top))' }}
         >
-          <div className="w-10 h-10 rounded-2xl bg-white/10 flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-2xl bg-brand-50 text-brand-500 flex items-center justify-center shrink-0">
             <MessageCircle className="w-5 h-5" />
           </div>
           <div className="min-w-0 flex-1">
             <p className="text-sm font-black leading-tight truncate">{titulo}</p>
-            <p className="text-[10px] font-bold text-white/60 truncate">{subtitulo}</p>
+            <p className="text-[10px] font-bold text-ink-500 truncate">{subtitulo}</p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center shrink-0"
+            className="w-9 h-9 rounded-full bg-canvas hover:bg-line flex items-center justify-center shrink-0 text-ink-600"
             title="Cerrar chat"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-4 bg-slate-50 flex flex-col gap-2.5 min-h-[220px]">
+        <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-4 bg-canvas flex flex-col gap-2.5 min-h-[220px]">
           {cargando && mensajes.length === 0 && (
-            <div className="flex items-center justify-center gap-2 text-slate-400 py-6 text-[10px] font-black uppercase tracking-wide">
+            <div className="flex items-center justify-center gap-2 text-ink-400 py-6 text-[10px] font-black uppercase tracking-wide">
               <Loader2 className="w-4 h-4 animate-spin" /> Cargando mensajes...
             </div>
           )}
           {sinMensajes && (
             <div className="text-center py-8">
-              <MessageCircle className="w-8 h-8 mx-auto text-slate-300" />
-              <p className="text-xs font-black text-slate-600 mt-2">Aún no hay mensajes</p>
-              <p className="text-[10px] font-semibold text-slate-400 mt-0.5">
+              <MessageCircle className="w-8 h-8 mx-auto text-ink-300" />
+              <p className="text-xs font-black text-ink-700 mt-2">Aún no hay mensajes</p>
+              <p className="text-[10px] font-semibold text-ink-400 mt-0.5">
                 Escribe para coordinar la recolección o entrega de la mascota.
               </p>
             </div>
@@ -175,13 +175,13 @@ export default function ChatTraslado({
                 <div
                   className={`max-w-[82%] rounded-2xl px-3.5 py-2.5 text-xs font-bold leading-snug whitespace-pre-wrap break-words shadow-sm ${
                     mio
-                      ? 'bg-slate-950 text-white rounded-br-md'
-                      : 'bg-white text-slate-800 border border-slate-200 rounded-bl-md'
+                      ? 'bg-brand-500 text-white rounded-br-md'
+                      : 'bg-white text-ink-800 border border-line rounded-bl-md'
                   }`}
                 >
                   {m.body}
                 </div>
-                <span className="text-[9px] font-bold text-slate-400 mt-0.5 px-1">
+                <span className="text-[9px] font-bold text-ink-400 mt-0.5 px-1">
                   {mio ? 'Tú' : m.sender_name || 'Usuario'} · {horaCorta(m.created_at)}
                 </span>
               </div>
@@ -196,7 +196,7 @@ export default function ChatTraslado({
         )}
 
         <div
-          className="p-3 border-t border-slate-100 bg-white flex items-end gap-2"
+          className="p-3 border-t border-line bg-white flex items-end gap-2"
           style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}
         >
           <textarea
@@ -211,13 +211,13 @@ export default function ChatTraslado({
               }
             }}
             placeholder="Escribe un mensaje..."
-            className="flex-1 resize-none max-h-24 rounded-2xl border-2 border-slate-100 bg-slate-50 px-3.5 py-3 text-xs font-bold text-slate-800 outline-none focus:border-pawsBlue-400 focus:bg-white"
+            className="flex-1 resize-none max-h-24 rounded-2xl border border-line bg-canvas px-3.5 py-3 text-xs font-bold text-ink-800 outline-none focus:border-brand-400 focus:bg-white focus:ring-4 focus:ring-brand-50"
           />
           <button
             type="button"
             onClick={() => void enviar()}
             disabled={enviando || !texto.trim()}
-            className="w-12 h-12 rounded-2xl bg-slate-950 text-white flex items-center justify-center shrink-0 disabled:opacity-40 hover:bg-slate-800"
+            className="w-12 h-12 rounded-2xl bg-brand-500 text-white flex items-center justify-center shrink-0 disabled:opacity-40 hover:bg-brand-600 shadow-brand"
             title="Enviar mensaje"
           >
             {enviando ? <Loader2 className="w-5 h-5 animate-spin" /> : <Send className="w-5 h-5" />}

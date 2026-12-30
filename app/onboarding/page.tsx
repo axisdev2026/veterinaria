@@ -82,14 +82,14 @@ function SelectField({
 }) {
   return (
     <div className="w-full flex flex-col gap-1.5">
-      <label className="text-[11px] font-black text-slate-400 tracking-wider uppercase">{label}</label>
+      <label className="text-[11px] font-black text-ink-400 tracking-wider uppercase">{label}</label>
       <div className="relative">
         <select
           value={value}
           onChange={(e) => onChange(e.target.value)}
           disabled={disabled}
           required={required}
-          className="w-full appearance-none py-3.5 pl-4 pr-10 rounded-2xl bg-[#F6F6F8] text-slate-950 font-bold text-sm border-1.5 border-slate-200/80 shadow-xs transition-all duration-200 outline-none focus:bg-white focus:border-black focus:ring-4 focus:ring-black/5 disabled:bg-slate-100 disabled:text-slate-400"
+          className="w-full appearance-none py-3.5 pl-4 pr-10 rounded-2xl bg-ink-50 text-ink-900 font-bold text-sm border border-line shadow-xs transition-all duration-200 outline-none focus:bg-white focus:border-brand-500 focus:ring-4 focus:ring-brand-100/40 disabled:bg-ink-100 disabled:text-ink-400"
         >
           <option value="">{placeholder}</option>
           {options.map((option) => (
@@ -98,7 +98,7 @@ function SelectField({
             </option>
           ))}
         </select>
-        <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+        <ChevronDown className="w-4 h-4 text-ink-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
       </div>
     </div>
   );
@@ -127,18 +127,18 @@ function PhotoPicker({
 
   return (
     <div className="flex flex-col gap-1.5">
-      <div className="flex items-center gap-4 bg-[#F6F6F8] p-3.5 rounded-3xl border border-slate-200/80">
-        <div className="w-24 h-24 aspect-square rounded-3xl overflow-hidden bg-white border-2 border-black flex items-center justify-center shrink-0 shadow-sm">
+      <div className="flex items-center gap-4 bg-ink-50 p-3.5 rounded-3xl border border-line">
+        <div className="w-24 h-24 aspect-square rounded-3xl overflow-hidden bg-white border-2 border-brand-500 flex items-center justify-center shrink-0 shadow-sm">
           {previewUrl ? (
             <img src={previewUrl} alt={label} className="w-full h-full object-cover object-center" />
           ) : (
-            <span className="text-slate-400">{fallbackIcon}</span>
+            <span className="text-ink-400">{fallbackIcon}</span>
           )}
         </div>
         <div className="flex flex-col gap-1.5 flex-1 min-w-0">
-          <span className="text-xs font-black text-slate-950">{label}</span>
+          <span className="text-xs font-black text-ink-900">{label}</span>
           {hint && (
-            <span className="text-[11px] text-slate-500 font-bold leading-tight">{hint}</span>
+            <span className="text-[11px] text-ink-500 font-bold leading-tight">{hint}</span>
           )}
           <div className="flex flex-wrap gap-2 mt-1">
             <input
@@ -157,7 +157,7 @@ function PhotoPicker({
               type="button"
               disabled={disabled}
               onClick={() => inputRef.current?.click()}
-              className="inline-flex items-center gap-1.5 text-[11px] font-black text-white bg-black border border-black px-3.5 py-1.5 rounded-full hover:bg-slate-800 transition shadow-sm active:scale-95"
+              className="inline-flex items-center gap-1.5 text-[11px] font-black text-white bg-brand-500 border border-brand-500 px-3.5 py-1.5 rounded-full hover:bg-brand-600 transition shadow-sm active:scale-95"
             >
               <Camera className="w-3.5 h-3.5" />
               {previewUrl ? 'Cambiar foto' : 'Subir o tomar foto'}
@@ -167,7 +167,7 @@ function PhotoPicker({
                 type="button"
                 disabled={disabled}
                 onClick={onClear}
-                className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-600 bg-white border border-slate-200 px-3 py-1.5 rounded-full hover:bg-slate-100 transition active:scale-95"
+                className="inline-flex items-center gap-1 text-[11px] font-bold text-ink-600 bg-white border border-line px-3 py-1.5 rounded-full hover:bg-ink-100 transition active:scale-95"
               >
                 <X className="w-3.5 h-3.5" /> Quitar
               </button>
@@ -626,7 +626,7 @@ function OnboardingContent() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F4F4F6] text-slate-950 flex justify-center items-start sm:items-center p-4 py-8 font-sans">
+    <div className="min-h-screen bg-canvas text-ink-900 flex justify-center items-start sm:items-center p-4 py-8 font-sans">
       <div className="w-full max-w-lg flex flex-col gap-6">
 
         {/* Uber 2027 Step Progress Header */}
@@ -635,30 +635,30 @@ function OnboardingContent() {
             <Badge3D variant="slate" icon={<Sparkles className="w-3.5 h-3.5 text-amber-400" />}>
               Paso {step} de 2
             </Badge3D>
-            <span className="text-xs font-black text-slate-950 uppercase tracking-wide">
+            <span className="text-xs font-black text-ink-900 uppercase tracking-wide">
               {step === 1 ? 'Datos del Cliente (CURP)' : 'Registro de la Mascota'}
             </span>
           </div>
 
           <div className="flex items-center gap-1.5">
-            <div className={`h-2 rounded-full transition-all duration-300 ${step === 1 ? 'bg-black w-8' : 'bg-slate-300 w-2'}`} />
-            <div className={`h-2 rounded-full transition-all duration-300 ${step === 2 ? 'bg-black w-8' : 'bg-slate-300 w-2'}`} />
+            <div className={`h-2 rounded-full transition-all duration-300 ${step === 1 ? 'bg-brand-500 w-8' : 'bg-ink-200 w-2'}`} />
+            <div className={`h-2 rounded-full transition-all duration-300 ${step === 2 ? 'bg-brand-500 w-8' : 'bg-ink-200 w-2'}`} />
           </div>
         </div>
 
         {/* STEP 1: Datos estructurados + CURP Anti-duplicados (Uber 2027) */}
         {step === 1 && (
-          <Card3D className="bg-white border border-slate-200/80 p-6 sm:p-8 flex flex-col gap-6 rounded-[36px] shadow-[0_16px_40px_-12px_rgba(0,0,0,0.04)]">
+          <Card3D className="bg-white border border-line p-6 sm:p-8 flex flex-col gap-6 rounded-[36px] shadow-[0_16px_40px_-12px_rgba(0,0,0,0.04)]">
             <div>
-              <h2 className="text-3xl sm:text-4xl font-black text-slate-950 tracking-tighter leading-none">
+              <h2 className="text-3xl sm:text-4xl font-black text-ink-900 tracking-tighter leading-none">
                 Identificación del Cliente
               </h2>
-              <p className="text-xs text-slate-500 font-bold mt-2">
+              <p className="text-xs text-ink-500 font-bold mt-2">
                 Captura tus datos oficiales de registro para evitar cuentas duplicadas.
               </p>
               {email && (
-                <div className="mt-3 flex items-center gap-2 text-[11px] font-bold text-slate-600 bg-[#F6F6F8] border border-slate-200/80 rounded-2xl px-3.5 py-2">
-                  <Mail className="w-3.5 h-3.5 shrink-0 text-slate-400" />
+                <div className="mt-3 flex items-center gap-2 text-[11px] font-bold text-ink-600 bg-ink-50 border border-line rounded-2xl px-3.5 py-2">
+                  <Mail className="w-3.5 h-3.5 shrink-0 text-ink-400" />
                   <span className="truncate">Cuenta: {email}</span>
                 </div>
               )}
@@ -679,7 +679,7 @@ function OnboardingContent() {
               <Input3D
                 label="Nombre(s)"
                 required
-                icon={<User className="w-5 h-5 text-slate-400" />}
+                icon={<User className="w-5 h-5 text-ink-400" />}
                 placeholder="Ej. Carlos Eduardo"
                 value={firstName}
                 onChange={(e) => setFirstName(e.target.value)}
@@ -705,7 +705,7 @@ function OnboardingContent() {
                 label="CURP (Identificador Único)"
                 required
                 maxLength={18}
-                icon={<ShieldCheck className="w-5 h-5 text-slate-400" />}
+                icon={<ShieldCheck className="w-5 h-5 text-ink-400" />}
                 placeholder="18 caracteres oficiales"
                 value={curp}
                 onChange={(e) => setCurp(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
@@ -717,7 +717,7 @@ function OnboardingContent() {
                   type="date"
                   required
                   max={new Date().toISOString().slice(0, 10)}
-                  icon={<Calendar className="w-5 h-5 text-slate-400" />}
+                  icon={<Calendar className="w-5 h-5 text-ink-400" />}
                   value={clientBirthDate}
                   onChange={(e) => setClientBirthDate(e.target.value)}
                 />
@@ -725,7 +725,7 @@ function OnboardingContent() {
                   label="Teléfono WhatsApp"
                   type="tel"
                   required
-                  icon={<Phone className="w-5 h-5 text-slate-400" />}
+                  icon={<Phone className="w-5 h-5 text-ink-400" />}
                   placeholder="+52 55 1234 5678"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
@@ -733,11 +733,11 @@ function OnboardingContent() {
               </div>
 
               <div className="flex items-center gap-2 pt-2">
-                <div className="h-px bg-slate-200 flex-1" />
-                <span className="flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-slate-400">
-                  <Home className="w-3.5 h-3.5 text-slate-500" /> Domicilio
+                <div className="h-px bg-ink-200 flex-1" />
+                <span className="flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-ink-400">
+                  <Home className="w-3.5 h-3.5 text-ink-500" /> Domicilio
                 </span>
-                <div className="h-px bg-slate-200 flex-1" />
+                <div className="h-px bg-ink-200 flex-1" />
               </div>
 
               <BuscadorDireccionMaps
@@ -747,8 +747,8 @@ function OnboardingContent() {
               />
 
               {lat !== null && lng !== null && (
-                <div className="flex items-center gap-2 text-[11px] font-black text-emerald-800 bg-emerald-50 border border-emerald-200/80 rounded-2xl px-3.5 py-2.5">
-                  <MapPinned className="w-4 h-4 shrink-0 text-emerald-600" />
+                <div className="flex items-center gap-2 text-[11px] font-black text-mint-800 bg-mint-50 border border-mint-200/80 rounded-2xl px-3.5 py-2.5">
+                  <MapPinned className="w-4 h-4 shrink-0 text-mint-600" />
                   <span>
                     Ubicación fijada: {lat.toFixed(5)}, {lng.toFixed(5)}
                   </span>
@@ -782,7 +782,7 @@ function OnboardingContent() {
                 <Input3D
                   label="Colonia"
                   required
-                  icon={<MapPin className="w-5 h-5 text-slate-400" />}
+                  icon={<MapPin className="w-5 h-5 text-ink-400" />}
                   placeholder="Ej. Centro"
                   value={colonia}
                   onChange={(e) => setColonia(e.target.value)}
@@ -839,12 +839,12 @@ function OnboardingContent() {
 
         {/* STEP 2: Datos de la mascota con Calculadora de Edad por Fecha de Nacimiento (Uber 2027) */}
         {step === 2 && (
-          <Card3D className="bg-white border border-slate-200/80 p-6 sm:p-8 flex flex-col gap-6 rounded-[36px] shadow-[0_16px_40px_-12px_rgba(0,0,0,0.04)]">
+          <Card3D className="bg-white border border-line p-6 sm:p-8 flex flex-col gap-6 rounded-[36px] shadow-[0_16px_40px_-12px_rgba(0,0,0,0.04)]">
             <div>
-              <h2 className="text-3xl sm:text-4xl font-black text-slate-950 tracking-tighter leading-none">
+              <h2 className="text-3xl sm:text-4xl font-black text-ink-900 tracking-tighter leading-none">
                 Registro de tu Mascota
               </h2>
-              <p className="text-xs text-slate-500 font-bold mt-2">
+              <p className="text-xs text-ink-500 font-bold mt-2">
                 Genera el carnet médico y expediente digital de tu mascota.
               </p>
             </div>
@@ -862,7 +862,7 @@ function OnboardingContent() {
               />
 
               <div className="flex flex-col gap-2">
-                <label className="text-[11px] font-black text-slate-400 tracking-wider uppercase">
+                <label className="text-[11px] font-black text-ink-400 tracking-wider uppercase">
                   Tipo de mascota
                 </label>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
@@ -873,8 +873,8 @@ function OnboardingContent() {
                       onClick={() => setSpecies(option.value)}
                       className={`py-3 px-4 rounded-full border flex items-center justify-center gap-2 font-black text-xs transition-all ${
                         species === option.value
-                          ? 'bg-black border-black text-white shadow-md scale-[1.02]'
-                          : 'bg-[#F6F6F8] border-slate-200/80 text-slate-800 hover:bg-slate-200 font-bold'
+                          ? 'bg-brand-500 border-brand-500 text-white shadow-md scale-[1.02]'
+                          : 'bg-ink-50 border-line text-ink-800 hover:bg-ink-200 font-bold'
                       }`}
                     >
                       <span className="text-base">{option.emoji}</span>
@@ -887,7 +887,7 @@ function OnboardingContent() {
               <Input3D
                 label="Nombre de la mascota"
                 required
-                icon={<Dog className="w-5 h-5 text-slate-400" />}
+                icon={<Dog className="w-5 h-5 text-ink-400" />}
                 placeholder="Ej. Max"
                 value={petName}
                 onChange={(e) => setPetName(e.target.value)}
@@ -901,17 +901,17 @@ function OnboardingContent() {
               />
 
               {/* EDAD Y FECHA DE NACIMIENTO DE LA MASCOTA CON CALCULADORA Y CONMUTADOR MANUAL */}
-              <div className="bg-[#F6F6F8] p-4 rounded-3xl border border-slate-200/80 flex flex-col gap-3">
+              <div className="bg-ink-50 p-4 rounded-3xl border border-line flex flex-col gap-3">
                 <div className="flex items-center justify-between">
-                  <label className="text-[11px] font-black text-slate-400 tracking-wider uppercase flex items-center gap-1">
-                    <Calendar className="w-4 h-4 text-slate-600" /> Fecha de Nacimiento / Edad
+                  <label className="text-[11px] font-black text-ink-400 tracking-wider uppercase flex items-center gap-1">
+                    <Calendar className="w-4 h-4 text-ink-600" /> Fecha de Nacimiento / Edad
                   </label>
-                  <label className="flex items-center gap-1.5 cursor-pointer text-xs font-black text-slate-700">
+                  <label className="flex items-center gap-1.5 cursor-pointer text-xs font-black text-ink-700">
                     <input
                       type="checkbox"
                       checked={isManualPetAge}
                       onChange={(e) => setIsManualPetAge(e.target.checked)}
-                      className="w-4 h-4 accent-black rounded cursor-pointer"
+                      className="w-4 h-4 accent-brand-500 rounded cursor-pointer"
                     />
                     <span>Ingresar edad manual</span>
                   </label>
@@ -949,8 +949,8 @@ function OnboardingContent() {
                 )}
 
                 {calculatedPetAgeString && (
-                  <div className="bg-emerald-50 border border-emerald-200 p-3 rounded-2xl flex items-center justify-between">
-                    <span className="text-xs font-black text-emerald-950 flex items-center gap-1.5">
+                  <div className="bg-mint-50 border border-mint-200 p-3 rounded-2xl flex items-center justify-between">
+                    <span className="text-xs font-black text-mint-900 flex items-center gap-1.5">
                       🎂 Edad Calculada:
                     </span>
                     <Badge3D variant="green" className="text-xs font-black">
@@ -968,7 +968,7 @@ function OnboardingContent() {
                   min={0}
                   max={300}
                   step="0.1"
-                  icon={<Weight className="w-5 h-5 text-slate-400" />}
+                  icon={<Weight className="w-5 h-5 text-ink-400" />}
                   placeholder="28.5"
                   value={weight}
                   onChange={(e) => setWeight(e.target.value)}
@@ -980,7 +980,7 @@ function OnboardingContent() {
                   min={0}
                   max={300}
                   step="0.1"
-                  icon={<Ruler className="w-5 h-5 text-slate-400" />}
+                  icon={<Ruler className="w-5 h-5 text-ink-400" />}
                   placeholder="Ej. 55"
                   value={heightCm}
                   onChange={(e) => setHeightCm(e.target.value)}
@@ -989,7 +989,7 @@ function OnboardingContent() {
 
               <Input3D
                 label="Alergias / Notas Médicas"
-                icon={<Syringe className="w-5 h-5 text-slate-400" />}
+                icon={<Syringe className="w-5 h-5 text-ink-400" />}
                 placeholder="Penicilina, Polvo..."
                 value={allergies}
                 onChange={(e) => setAllergies(e.target.value)}

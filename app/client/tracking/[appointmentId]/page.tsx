@@ -57,7 +57,7 @@ import {
 const MapaNavegacion = dynamic(() => import('@/components/driver/MapaNavegacion'), {
   ssr: false,
   loading: () => (
-    <div className="fixed inset-0 z-[95] bg-slate-950 flex items-center justify-center text-white">
+    <div className="fixed inset-0 z-[95] bg-ink-900 flex items-center justify-center text-white">
       <Loader2 className="w-6 h-6 animate-spin text-cyan-400" />
     </div>
   ),
@@ -434,8 +434,8 @@ function TrackingContent() {
 
   if (feedLoading && !appointment) {
     return (
-      <div className="flex-1 flex flex-col items-center justify-center gap-3 text-slate-500 p-8">
-        <Loader2 className="w-8 h-8 animate-spin text-pawsBlue-500" />
+      <div className="flex-1 flex flex-col items-center justify-center gap-3 text-ink-500 p-8">
+        <Loader2 className="w-8 h-8 animate-spin text-brand-500" />
         <p className="text-xs font-black uppercase tracking-wider">Cargando seguimiento...</p>
       </div>
     );
@@ -444,11 +444,11 @@ function TrackingContent() {
   if (!appointment) {
     return (
       <div className="flex-1 flex flex-col items-center justify-center gap-3 p-8 text-center">
-        <AlertCircle className="w-10 h-10 text-slate-300" />
-        <p className="font-black text-slate-800">No encontramos esta cita</p>
-        <p className="text-xs font-semibold text-slate-500">Puede que pertenezca a otra cuenta o haya sido eliminada.</p>
+        <AlertCircle className="w-10 h-10 text-ink-300" />
+        <p className="font-black text-ink-800">No encontramos esta cita</p>
+        <p className="text-xs font-semibold text-ink-500">Puede que pertenezca a otra cuenta o haya sido eliminada.</p>
         <Link href="/client/pets">
-          <Button3D variant="blue" size="sm">Volver al inicio</Button3D>
+          <Button3D variant="naranja" size="sm">Volver al inicio</Button3D>
         </Link>
       </div>
     );
@@ -461,21 +461,23 @@ function TrackingContent() {
 
   return (
     <div className="flex flex-col min-h-screen bg-white">
-      {/* Header */}
-      <div className="sticky top-0 z-30 bg-slate-900 text-white px-4 py-3 flex items-center justify-between">
+      {/* Header estilo Rappi */}
+      <div className="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-line px-4 py-3 flex items-center justify-between pt-safe">
         <Link
-          href="/client/pets"
-          className="w-9 h-9 rounded-2xl bg-white/10 border border-white/20 flex items-center justify-center"
+          href="/client/tracking"
+          className="w-10 h-10 rounded-full bg-ink-50 border border-line flex items-center justify-center text-ink-800"
         >
           <ArrowLeft className="w-4 h-4" />
         </Link>
-        <div className="text-center">
-          <p className="text-[9px] font-black uppercase tracking-wider text-slate-400">Seguimiento de cita</p>
-          <p className="text-xs font-black">{appointment.pet_name ?? 'Mascota'} · {api.formatTime(appointment.scheduled_start_time)}</p>
+        <div className="text-center min-w-0">
+          <p className="text-[9px] font-black uppercase tracking-widest text-brand-500">Seguimiento en vivo</p>
+          <p className="text-xs font-black text-ink-900 truncate">
+            {appointment.pet_name ?? 'Mascota'} · {api.formatTime(appointment.scheduled_start_time)}
+          </p>
         </div>
         <button
           onClick={() => void refreshFeed()}
-          className="w-9 h-9 rounded-2xl bg-white/10 border border-white/20 flex items-center justify-center"
+          className="w-10 h-10 rounded-full bg-ink-50 border border-line flex items-center justify-center text-ink-800"
           title="Actualizar"
         >
           <RefreshCw className="w-4 h-4" />
@@ -483,7 +485,7 @@ function TrackingContent() {
       </div>
 
       {/* Map */}
-      <div className="relative h-[330px] w-full bg-slate-100">
+      <div className="relative h-[360px] w-full bg-ink-100">
         <MapaSeguimiento
           domicilio={
             appointment.lat != null && appointment.lng != null
@@ -515,25 +517,25 @@ function TrackingContent() {
               className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[9px] font-black uppercase tracking-wide shadow-lg border backdrop-blur ${
                 gpsStale
                   ? 'bg-amber-50/95 text-amber-800 border-amber-200'
-                  : 'bg-emerald-50/95 text-emerald-800 border-emerald-200'
+                  : 'bg-mint-50/95 text-mint-800 border-mint-200'
               }`}
             >
               {gpsStale ? <WifiOff className="w-3 h-3" /> : <Wifi className="w-3 h-3 animate-pulse" />}
               {gpsStale ? `Señal perdida · ${gpsAgeLabel(appointment.tracking_updated_at)}` : 'Chofer en vivo'}
             </span>
           ) : appointment.assigned_driver_id ? (
-            <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[9px] font-black uppercase tracking-wide shadow-lg border backdrop-blur bg-slate-50/95 text-slate-600 border-slate-200">
+            <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[9px] font-black uppercase tracking-wide shadow-lg border backdrop-blur bg-ink-50/95 text-ink-600 border-line">
               <WifiOff className="w-3 h-3" /> Esperando señal GPS
             </span>
           ) : null}
           {liveRoute && (
-            <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[9px] font-black uppercase tracking-wide shadow-lg border backdrop-blur bg-slate-950/90 text-white border-white/10">
-              <Navigation className="w-3 h-3 text-cyan-300" />
+            <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[9px] font-black uppercase tracking-wide shadow-lg border backdrop-blur bg-ink-900/90 text-white border-white/10">
+              <Navigation className="w-3 h-3 text-brand-300" />
               {formatRouteEta(liveRoute)} · {formatRouteDistance(liveRoute.distanceKm)}
             </span>
           )}
           {routeLoading && !liveRoute && (
-            <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[9px] font-black uppercase tracking-wide shadow-lg border backdrop-blur bg-white/95 text-slate-600 border-slate-200">
+            <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[9px] font-black uppercase tracking-wide shadow-lg border backdrop-blur bg-white/95 text-ink-600 border-line">
               <Loader2 className="w-3 h-3 animate-spin" /> Calculando ruta...
             </span>
           )}
@@ -542,7 +544,7 @@ function TrackingContent() {
           <button
             type="button"
             onClick={() => setNavOpen(true)}
-            className="absolute right-3 bottom-16 h-10 px-3.5 rounded-2xl bg-slate-950 text-white shadow-xl flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wide active:scale-95"
+            className="absolute right-3 bottom-16 h-10 px-3.5 rounded-full bg-brand-500 text-white shadow-brand flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wide active:scale-95"
             title="Navegar a la sucursal"
           >
             <Compass className="w-4 h-4" /> Navegar
@@ -552,17 +554,17 @@ function TrackingContent() {
           <button
             type="button"
             onClick={() => setSeguirKey((k) => k + 1)}
-            className="absolute right-3 bottom-16 w-10 h-10 rounded-2xl bg-white text-slate-800 shadow-xl border border-slate-200 flex items-center justify-center"
+            className="absolute right-3 bottom-16 w-10 h-10 rounded-2xl bg-white text-ink-800 shadow-xl border border-line flex items-center justify-center"
             title="Centrar en el chofer"
           >
             <LocateFixed className="w-5 h-5" />
           </button>
         )}
-        <div className="absolute bottom-3 left-3 right-3 bg-white/95 backdrop-blur rounded-2xl p-3 shadow-lg flex items-center gap-3 pointer-events-none">
+        <div className="absolute bottom-8 left-3 right-3 bg-white/95 backdrop-blur rounded-2xl p-3 shadow-float border border-line flex items-center gap-3 pointer-events-none">
           <span className={`text-[10px] font-black uppercase px-2.5 py-1 rounded-full border ${APPOINTMENT_STATUS_COLORS[appointment.status]}`}>
             {APPOINTMENT_STATUS_LABELS[appointment.status]}
           </span>
-          <span className="text-[10px] font-bold text-slate-600 flex items-center gap-1 truncate">
+          <span className="text-[10px] font-bold text-ink-600 flex items-center gap-1 truncate">
             <MapPin className="w-3 h-3 shrink-0" />
             {appointment.location_type === 'home_visit'
               ? appointment.address || 'Domicilio del cliente'
@@ -571,7 +573,8 @@ function TrackingContent() {
         </div>
       </div>
 
-      <div className="p-4 flex flex-col gap-4 pb-8">
+      <div className="relative z-20 -mt-5 rounded-t-[28px] bg-white px-4 pt-3 pb-8 flex flex-col gap-4 shadow-[0_-10px_28px_-18px_rgba(46,44,54,0.35)]">
+        <div className="mx-auto w-10 h-1 rounded-full bg-ink-200 mb-1" />
         {error && (
           <div className="bg-rose-50 border border-rose-200 text-rose-700 rounded-2xl p-3 text-xs font-bold flex items-start gap-2">
             <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" /> {error}
@@ -580,8 +583,8 @@ function TrackingContent() {
 
         {/* Progress */}
         {!isCancelled && (
-          <div className="bg-white rounded-3xl border-2 border-slate-100 p-4">
-            <p className="text-[10px] font-black uppercase tracking-wider text-slate-400 mb-3">Avance de tu cita</p>
+          <div className="rappi-card p-4">
+            <p className="text-[10px] font-black uppercase tracking-widest text-brand-500 mb-3">Avance de tu cita</p>
             <div className="flex flex-col gap-2">
               {STATUS_FLOW.map((status, idx) => {
                 if (appointment.location_type === 'clinic' && ['driver_assigned', 'in_transit', 'arrived_at_home', 'picked_up'].includes(status)) {
@@ -590,10 +593,10 @@ function TrackingContent() {
                 const done = currentIndex >= idx;
                 return (
                   <div key={status} className="flex items-center gap-2.5">
-                    <div className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 ${done ? 'bg-emerald-500 text-white' : 'bg-slate-100 text-slate-300'}`}>
+                    <div className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 ${done ? 'bg-mint-500 text-white' : 'bg-ink-100 text-ink-300'}`}>
                       {done ? <CheckCircle2 className="w-3.5 h-3.5" /> : <Clock className="w-3 h-3" />}
                     </div>
-                    <span className={`text-[11px] font-bold ${done ? 'text-slate-800' : 'text-slate-400'}`}>
+                    <span className={`text-[11px] font-bold ${done ? 'text-ink-800' : 'text-ink-400'}`}>
                       {APPOINTMENT_STATUS_LABELS[status]}
                     </span>
                   </div>
@@ -605,7 +608,7 @@ function TrackingContent() {
 
         {/* Driver card */}
         {appointment.driver_name && (
-          <div className="bg-gradient-to-r from-pawsBlue-600 to-skyCyan-500 text-white rounded-3xl p-4">
+          <div className="bg-gradient-to-br from-brand-500 via-brand-500 to-brand-400 text-white rounded-3xl p-4 shadow-brand">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
                 {appointment.driver_photo ? (
@@ -617,9 +620,9 @@ function TrackingContent() {
                   </div>
                 )}
                 <div className="min-w-0">
-                  <p className="text-[10px] font-black uppercase text-sky-100 tracking-wider">Tu chofer</p>
+                  <p className="text-[10px] font-black uppercase text-white/80 tracking-wider">Tu chofer</p>
                   <p className="font-black text-sm truncate">{appointment.driver_name}</p>
-                  <p className="text-[10px] font-bold text-sky-100 truncate">
+                  <p className="text-[10px] font-bold text-white/80 truncate">
                     {appointment.driver_vehicle ?? 'Unidad móvil'}{appointment.driver_plate ? ` · ${appointment.driver_plate}` : ''}
                   </p>
                 </div>
@@ -627,7 +630,7 @@ function TrackingContent() {
               {appointment.driver_phone && (
                 <a
                   href={`tel:${appointment.driver_phone}`}
-                  className="w-10 h-10 rounded-2xl bg-white text-pawsBlue-600 flex items-center justify-center shrink-0"
+                  className="w-10 h-10 rounded-2xl bg-white text-brand-600 flex items-center justify-center shrink-0"
                 >
                   <Phone className="w-4 h-4" />
                 </a>
@@ -635,18 +638,18 @@ function TrackingContent() {
             </div>
             <div className="mt-2 flex items-center justify-between gap-2 flex-wrap">
               {appointment.tracking_updated_at ? (
-                <p className="text-[9px] font-bold text-sky-100 flex items-center gap-1">
+                <p className="text-[9px] font-bold text-white/80 flex items-center gap-1">
                   {gpsStale ? <WifiOff className="w-3 h-3" /> : <Wifi className="w-3 h-3" />}
                   {gpsStale
                     ? `Última señal: ${gpsAgeLabel(appointment.tracking_updated_at)}`
                     : `Ubicación en vivo · ${api.formatDateTime(appointment.tracking_updated_at)}`}
                 </p>
               ) : appointment.driver_accepted_at ? (
-                <p className="text-[9px] font-bold text-sky-100 flex items-center gap-1">
+                <p className="text-[9px] font-bold text-white/80 flex items-center gap-1">
                   <WifiOff className="w-3 h-3" /> Esperando que el chofer comparta su ubicación...
                 </p>
               ) : (
-                <p className="text-[9px] font-bold text-sky-100 flex items-center gap-1">
+                <p className="text-[9px] font-bold text-white/80 flex items-center gap-1">
                   <Clock className="w-3 h-3" /> El chofer aún no confirma el traslado.
                 </p>
               )}
@@ -660,34 +663,34 @@ function TrackingContent() {
         )}
 
         {/* Details */}
-        <div className="bg-white rounded-3xl border-2 border-slate-100 p-4 flex flex-col gap-2.5">
-          <p className="text-[10px] font-black uppercase tracking-wider text-slate-400">Detalle de la cita</p>
+        <div className="rappi-card p-4 flex flex-col gap-2.5">
+          <p className="text-[10px] font-black uppercase tracking-widest text-brand-500">Detalle de la cita</p>
           <div className="flex items-center gap-3">
             <PetImage src={appointment.pet_photo} alt={appointment.pet_name ?? 'Mascota'} className="w-11 h-11 rounded-2xl" />
             <div>
-              <p className="font-black text-xs text-slate-900">{appointment.pet_name}</p>
-              <p className="text-[10px] font-bold text-slate-500">{appointment.service_summary}</p>
+              <p className="font-black text-xs text-ink-900">{appointment.pet_name}</p>
+              <p className="text-[10px] font-bold text-ink-500">{appointment.service_summary}</p>
             </div>
           </div>
-          <div className="text-[11px] font-bold text-slate-600 flex flex-col gap-1.5 pt-2 border-t border-slate-100">
+          <div className="text-[11px] font-bold text-ink-600 flex flex-col gap-1.5 pt-2 border-t border-line">
             <span className="flex items-center gap-1.5">
-              <Clock className="w-3.5 h-3.5 text-slate-400" />
+              <Clock className="w-3.5 h-3.5 text-ink-400" />
               {api.formatDateLong(appointment.scheduled_date)} · {api.formatTime(appointment.scheduled_start_time)} - {api.formatTime(appointment.scheduled_end_time)}
             </span>
             <span className="flex items-center gap-1.5">
               {appointment.location_type === 'home_visit' ? (
-                <><MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" /> {appointment.address || 'Domicilio registrado'}</>
+                <><MapPin className="w-3.5 h-3.5 text-ink-400 shrink-0" /> {appointment.address || 'Domicilio registrado'}</>
               ) : (
-                <><Building2 className="w-3.5 h-3.5 text-slate-400 shrink-0" /> {appointment.branch_name} — {appointment.branch_address}</>
+                <><Building2 className="w-3.5 h-3.5 text-ink-400 shrink-0" /> {appointment.branch_name} — {appointment.branch_address}</>
               )}
             </span>
             {appointment.assigned_vet_name && (
               <span className="flex items-center gap-1.5">
-                <Stethoscope className="w-3.5 h-3.5 text-slate-400" /> {appointment.assigned_vet_name}
+                <Stethoscope className="w-3.5 h-3.5 text-ink-400" /> {appointment.assigned_vet_name}
               </span>
             )}
             {appointment.location_type === 'home_visit' && Number(appointment.home_visit_fee ?? 0) > 0 && (
-              <span className="flex items-center justify-between pt-2 border-t border-slate-100">
+              <span className="flex items-center justify-between pt-2 border-t border-line">
                 <span>
                   Visita a domicilio
                   {appointment.home_visit_distance_km != null
@@ -698,18 +701,18 @@ function TrackingContent() {
                       })`
                     : ''}
                 </span>
-                <span className="font-black text-slate-900">
+                <span className="font-black text-ink-900">
                   {api.formatMoney(appointment.home_visit_fee)} + IVA
                 </span>
               </span>
             )}
-            <span className="flex items-center justify-between pt-2 border-t border-slate-100">
+            <span className="flex items-center justify-between pt-2 border-t border-line">
               <span>Total estimado</span>
-              <span className="font-black text-slate-900 text-sm">{api.formatMoney(appointment.estimated_cost)}</span>
+              <span className="font-black text-ink-900 text-sm">{api.formatMoney(appointment.estimated_cost)}</span>
             </span>
           </div>
           {appointment.notes && (
-            <p className="text-[10px] font-semibold text-slate-500 bg-slate-50 rounded-xl p-2.5">
+            <p className="text-[10px] font-semibold text-ink-500 bg-ink-50 rounded-xl p-2.5">
               Notas: {appointment.notes}
             </p>
           )}
@@ -725,7 +728,7 @@ function TrackingContent() {
           <button
             type="button"
             onClick={() => setChatOpen(true)}
-            className="relative w-full rounded-3xl bg-slate-950 text-white py-3.5 px-4 flex items-center justify-center gap-2 text-xs font-black hover:bg-slate-800 shadow-lg"
+            className="relative w-full rounded-full bg-ink-900 text-white py-3.5 px-4 flex items-center justify-center gap-2 text-xs font-black hover:bg-ink-800 shadow-float"
           >
             <MessageCircle className="w-4 h-4" /> Mensaje al chofer
             {chatUnread > 0 && (
@@ -740,7 +743,7 @@ function TrackingContent() {
           <button
             type="button"
             onClick={() => setNavOpen(true)}
-            className="w-full rounded-3xl bg-slate-950 text-white py-3.5 px-4 flex items-center justify-center gap-2 text-xs font-black hover:bg-slate-800 shadow-lg"
+            className="w-full rounded-full bg-brand-500 text-white py-3.5 px-4 flex items-center justify-center gap-2 text-xs font-black hover:bg-brand-600 shadow-brand active:scale-[0.98] transition"
           >
             <Compass className="w-4 h-4" /> Navegar a la sucursal
           </button>
@@ -776,7 +779,7 @@ function TrackingContent() {
 
         {canCancel && (
           <div className="flex flex-col gap-2">
-            <p className="text-[10px] font-semibold text-slate-500 bg-slate-50 border border-slate-200 rounded-2xl px-3 py-2">
+            <p className="text-[10px] font-semibold text-ink-500 bg-ink-50 border border-line rounded-2xl px-3 py-2">
               Puedes reprogramar o cancelar esta cita hasta 2 horas antes del horario agendado.
             </p>
             <Button3D
@@ -791,15 +794,15 @@ function TrackingContent() {
             </Button3D>
 
             {showReschedule && (
-              <div className="bg-white rounded-3xl border-2 border-pawsBlue-100 p-4 flex flex-col gap-3">
+              <div className="rappi-card p-4 flex flex-col gap-3">
                 <div className="flex items-center justify-between gap-2">
-                  <p className="text-[10px] font-black uppercase tracking-wider text-pawsBlue-500 flex items-center gap-1.5">
+                  <p className="text-[10px] font-black uppercase tracking-wider text-brand-500 flex items-center gap-1.5">
                     <CalendarClock className="w-3.5 h-3.5" /> Elegir nuevo horario
                   </p>
                   <button
                     type="button"
                     onClick={() => setShowReschedule(false)}
-                    className="w-7 h-7 rounded-lg bg-slate-100 text-slate-500 flex items-center justify-center"
+                    className="w-7 h-7 rounded-lg bg-ink-100 text-ink-500 flex items-center justify-center"
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
@@ -810,7 +813,7 @@ function TrackingContent() {
                   </div>
                 )}
                 <div>
-                  <label className="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-1.5">
+                  <label className="text-[10px] font-black uppercase tracking-wider text-ink-400 block mb-1.5">
                     Nueva fecha
                   </label>
                   <input
@@ -818,15 +821,15 @@ function TrackingContent() {
                     min={api.todayLocalISO()}
                     value={rescheduleDate}
                     onChange={(e) => setRescheduleDate(e.target.value)}
-                    className="w-full rounded-2xl border-2 border-slate-100 bg-white p-3 text-xs font-black text-slate-800 outline-none focus:border-pawsBlue-400"
+                    className="w-full rounded-2xl border-2 border-line bg-white p-3 text-xs font-black text-ink-800 outline-none focus:border-brand-400"
                   />
                 </div>
                 <div>
-                  <label className="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-1.5">
+                  <label className="text-[10px] font-black uppercase tracking-wider text-ink-400 block mb-1.5">
                     Horarios disponibles
                   </label>
                   {rescheduleLoading ? (
-                    <div className="flex items-center justify-center gap-2 bg-slate-50 rounded-2xl py-4 text-slate-400">
+                    <div className="flex items-center justify-center gap-2 bg-ink-50 rounded-2xl py-4 text-ink-400">
                       <Loader2 className="w-4 h-4 animate-spin" />
                       <span className="text-[10px] font-black uppercase">Buscando horarios...</span>
                     </div>
@@ -843,8 +846,8 @@ function TrackingContent() {
                           onClick={() => setRescheduleTime(t)}
                           className={`py-2.5 rounded-2xl border-2 text-[11px] font-black transition ${
                             rescheduleTime === t
-                              ? 'bg-pawsBlue-500 border-pawsBlue-500 text-white shadow-btn-paws'
-                              : 'bg-white border-slate-100 text-slate-700'
+                              ? 'bg-brand-500 border-brand-500 text-white shadow-brand'
+                              : 'bg-white border-line text-ink-700'
                           }`}
                         >
                           {t}
@@ -854,7 +857,7 @@ function TrackingContent() {
                   )}
                 </div>
                 <Button3D
-                  variant="blue"
+                  variant="naranja"
                   size="sm"
                   fullWidth
                   disabled={rescheduleSaving || rescheduleLoading || !rescheduleDate || !rescheduleTime}
@@ -883,10 +886,10 @@ function TrackingContent() {
         )}
 
         {appointment.status === 'completed' && (
-          <div className="bg-emerald-50 border-2 border-emerald-200 rounded-3xl p-4 text-center">
-            <CheckCircle2 className="w-8 h-8 mx-auto text-emerald-500" />
-            <p className="font-black text-sm text-emerald-800 mt-2">Cita completada</p>
-            <p className="text-[11px] font-semibold text-emerald-700">
+          <div className="bg-mint-50 border-2 border-mint-200 rounded-3xl p-4 text-center">
+            <CheckCircle2 className="w-8 h-8 mx-auto text-mint-500" />
+            <p className="font-black text-sm text-mint-800 mt-2">Cita completada</p>
+            <p className="text-[11px] font-semibold text-mint-700">
               Revisa el historial clínico y recetas de tu mascota en el inicio.
             </p>
           </div>
